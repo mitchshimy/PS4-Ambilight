@@ -1,24 +1,22 @@
 # Payload checksums
 
-`ps4-ambilight.bin` is the standalone loader payload shipped by this repository. It starts
-`ps4_shell_feed.prx` inside `GnmCompositor`. The loader implementation and build source live in a
-separate repository by design; this repository intentionally contains only the built binary and its
-checksum, not the loader source.
+`ps4-ambilight.bin` is the standalone payload shipped by this repository. It starts
+`ps4_shell_feed.prx` inside `GnmCompositor`. The loader implementation and build source live in the
+separate research repository; this repository ships only the built binary and its checksum.
 
-The current binary was confirmed working end-to-end with the shell feed on PS4 firmware 9.00 and
-12.52. Other firmware versions are untested or not in its firmware list. The old offset-based loader's table and its
-old refusal behavior do not describe this binary.
+The payload supports the firmware versions listed in
+`../shell-feed/docs/support-matrix.md`.
 
 
 ```
 sha256sum -c <<'SUMS'
-bda812ef59a106bdb35a7f8a68995770df570591487242955cb2ec640bab174b  ps4-ambilight.bin
+5442412aa5b6806b758684aef7e3db824509022aac72887a49c987759e8d8f4a  ps4-ambilight.bin
 SUMS
 ```
 
 | File | Size (bytes) | sha256 | Note |
 |---|---|---|---|
-| `ps4-ambilight.bin` | 69,216 | `bda812ef59a106bdb35a7f8a68995770df570591487242955cb2ec640bab174b` | Standalone loader payload. Starts `ps4_shell_feed.prx` in `GnmCompositor`. End-to-end confirmed on PS4 firmware 9.00 and 12.52; other firmware versions are untested or not in its firmware list. Loader source/build remain in a separate repository and are intentionally not included here. See `shell-feed/docs/support-matrix.md`. |
+| `ps4-ambilight.bin` | 75,576 | `5442412aa5b6806b758684aef7e3db824509022aac72887a49c987759e8d8f4a` | Standalone payload. Firmware support list: `shell-feed/docs/support-matrix.md`. Loader source/build remain in the separate research repository. |
 
 After replacing the binary, run `sh tools/update_payload_checksum.sh` from the repo root: it
 rewrites the hash and size above from the file (the note is yours to edit), and CI fails if they

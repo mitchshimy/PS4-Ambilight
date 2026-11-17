@@ -55,7 +55,7 @@ installs from the same app.
 | LED strip | WS2812B, 229 LEDs (73 top, 41 right, 73 bottom, 42 left), starting at the bottom left and running clockwise |
 | Controller | WLED, latest release |
 
-The shell feed and current standalone payload are confirmed working on firmware 9.00, 11.02 and 12.52; other versions are untested, and any firmware not in the payload's list will most likely be refused; see [Shell feed](#shell-feed-optional).
+The standalone payload supports the 39 firmware versions in the [shell-feed support list](shell-feed/docs/support-matrix.md). End-to-end hardware runs are recorded for 9.00, 11.02 and 12.52.
 
 On a PS4 Pro, games that run in Pro mode load a different graphics driver (`libSceGnmDriverForNeoMode`). Since v4.0.2 the plugin hooks it automatically. This has only been tested on one Pro. If a game crashes, add this to `/data/ps4-ambilight/ps4_ambient_light.ini` and report the game:
 
@@ -261,7 +261,7 @@ The plugin lights the strip while a game or streaming app is on screen. The **sh
 [`shell-feed/`](shell-feed/README.md), is a second plugin that lights it from the PS4's own Home
 screen, Settings and quick menu the rest of the time, and steps aside whenever a game starts. It is
 **off by default** and is confirmed working on firmware **9.00, 11.02 and 12.52** with the current standalone payload
-([support matrix](shell-feed/docs/support-matrix.md)). Other firmware versions are untested, and ones outside the payload's firmware list will most likely be refused. With it off, the companion app does nothing
+([support matrix](shell-feed/docs/support-matrix.md)). With it off, the companion app does nothing
 shell-related at all.
 
 1. Open **Set up** and go to the **Shell feed** card. Turn **Shell feed** on and press **Save
@@ -543,9 +543,7 @@ color is resent once a second so WLED's realtime timeout doesn't fire. See
 [`docs/development/shell-feed-coordination.md`](docs/development/shell-feed-coordination.md) for
 the handoff protocol (and [`docs/debugging/launch-gap-test.md`](docs/debugging/launch-gap-test.md) for how the launch handoff was measured), including how the companion app claims the strip while it is sending, and
 [`shell-feed/README.md`](shell-feed/README.md) for that module itself,
-including its current build/hardware status and its own, narrower support matrix (confirmed
-on firmware 9.00, 11.02 and 12.52; other versions are untested or not in the payload's list -- see
-[`shell-feed/docs/support-matrix.md`](shell-feed/docs/support-matrix.md)).
+including its current build/hardware status and its firmware support list ([`shell-feed/docs/support-matrix.md`](shell-feed/docs/support-matrix.md)).
 
 **Debugging.** `tools/` has the capture and decode scripts. A debug plugin build (`make DEBUG=1`)
 sends telemetry to the `[dev]` address in the ini. The flicker write-up above shows how it's

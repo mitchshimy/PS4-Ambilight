@@ -27,7 +27,7 @@ PS4 Pro groundwork. Pro-mode games stayed dark because the plugin never hooked t
 - Add a load log (`ps4_ambient_loadlog.txt`) that shows where `plugin_load` stopped, per title, plus a module list when it stops on a missing library. `report_file=1` only. [Details](docs/debugging/report-file.md)
 - Report file gains the console model and a check of whether a picture uses base or Pro tiling. [Details](docs/debugging/ps4-pro-tiling.md)
 - Report file retries a failed write every 30 s. It used to give up after 3.
-- App: the firmware notice says it is about the shell feed, and 11.02 is marked confirmed.
+- App: the firmware notice says it is about the shell feed.
 - Debug builds can save their debug packets to a file on the console (`[dev] capture_file=1`), so a title can be captured without a PC. [Details](docs/debugging/capture-file.md)
 
 ### v4.0.0
@@ -142,8 +142,9 @@ Game and shell feed agree on who owns the strip.
 
 ## Companion app
 
-Newest first. App versions: 1.02 is current.
+Newest first. App versions: 1.03 is current.
 
+- 1.03: the firmware notice only shows for firmware the payload has no entry for, and says game lighting doesn't use the shell feed. The "untested" tier is gone. Ships a new `ps4-ambilight.bin`.
 - 1.02: tells you when a newer app is out, and the controls no longer feel sticky.
 - Home shows "Shell feed running" or "starting" instead of stale install text. "Launch Ambilight payload" says when it is already running. Square quick-saves.
 - Home warns when GoldHEN's plugin loader is off, since no plugin loads then.

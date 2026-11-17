@@ -303,7 +303,7 @@ bool launch_payload_now(void)
     g_payloadSentPending = true;   // shell_alive_poll() stamps the time on its next call
 
     if (g_state.fwTitle[0]) {
-        // Sent, but the loader is untested on this firmware or has no entry for it: the text says which.
+        // Sent, but the payload has no entry for this firmware: the text says so.
         char msg[256];
         snprintf(msg, sizeof(msg), "Ambilight payload sent. %s %s", g_state.fwTitle, g_state.fwBody);
         set_status(msg, false);

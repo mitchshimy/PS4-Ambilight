@@ -461,14 +461,14 @@ Original (lines 1-12):
 // fw_support.h -- firmware status for the current standalone shell-feed loader (payloads/ps4-ambilight.bin).
 // Informational only, never a block: the app warns, the payload decides at runtime.
 //
-// Three states, because the loader has a per-firmware table:
-//   confirmed  -- run end to end on a console (9.00, 11.02, 12.52)
-//   untested   -- the loader has an entry for it, nobody has run it
-//   not listed -- no entry; the loader reports "unsupported firmware" and leaves the kernel alone
-// The table below is the init sections in the shipped binary (.text.init_<n>sdk, n = major*100+minor),
-// read from its section names, not from a disassembly. The loader's source is in a separate repo, so
-// when payloads/ps4-ambilight.bin is replaced, re-read the list and update kListed and the confirmed
-// versions by hand. The old bundled loader's offset table does not apply.
+// Two states, because the payload has a per-firmware table:
+//   supported  -- in the payload's list
+//   not listed -- no entry; the payload reports "unsupported firmware" and leaves the kernel alone
+// The table below is the payload's supported firmware list (39 versions, 5.05 to 14.02,
+// n = major*100+minor). The .text.init_<n>sdk sections in the binary are not that list: several
+// firmwares share one. When payloads/ps4-ambilight.bin is replaced, check the payload's own
+// repository and update kSupported by hand.
+// Which versions have been run on hardware is in shell-feed/docs/support-matrix.md.
 // Keep common/fw_support.h and companion-app/include/fw_support.h identical.
 ```
 
@@ -1044,14 +1044,14 @@ Original (lines 1-12):
 // fw_support.h -- firmware status for the current standalone shell-feed loader (payloads/ps4-ambilight.bin).
 // Informational only, never a block: the app warns, the payload decides at runtime.
 //
-// Three states, because the loader has a per-firmware table:
-//   confirmed  -- run end to end on a console (9.00, 11.02, 12.52)
-//   untested   -- the loader has an entry for it, nobody has run it
-//   not listed -- no entry; the loader reports "unsupported firmware" and leaves the kernel alone
-// The table below is the init sections in the shipped binary (.text.init_<n>sdk, n = major*100+minor),
-// read from its section names, not from a disassembly. The loader's source is in a separate repo, so
-// when payloads/ps4-ambilight.bin is replaced, re-read the list and update kListed and the confirmed
-// versions by hand. The old bundled loader's offset table does not apply.
+// Two states, because the payload has a per-firmware table:
+//   supported  -- in the payload's list
+//   not listed -- no entry; the payload reports "unsupported firmware" and leaves the kernel alone
+// The table below is the payload's supported firmware list (39 versions, 5.05 to 14.02,
+// n = major*100+minor). The .text.init_<n>sdk sections in the binary are not that list: several
+// firmwares share one. When payloads/ps4-ambilight.bin is replaced, check the payload's own
+// repository and update kSupported by hand.
+// Which versions have been run on hardware is in shell-feed/docs/support-matrix.md.
 // Keep common/fw_support.h and companion-app/include/fw_support.h identical.
 ```
 
@@ -2387,10 +2387,9 @@ In the code now:
 Original (lines 1-5):
 
 ```
-// fw_check.c -- reads the console firmware once at startup and adds a notice when the current
-// standalone shell-feed loader is untested on that version, or has no entry for it (it will most
-// likely refuse). The notice never blocks anything; the payload decides at runtime. The old loader's
-// offset table no longer describes the shipped payload.
+// fw_check.c -- reads the console firmware once at startup and adds a notice when the standalone
+// shell-feed payload has no entry for that version. The notice never blocks anything; the payload
+// decides at runtime. The old loader's offset table no longer describes the shipped payload.
 // The game plugin's firmware behavior is separate from the shell-feed loader.
 ```
 

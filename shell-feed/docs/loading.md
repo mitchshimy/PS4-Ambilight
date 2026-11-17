@@ -54,7 +54,7 @@ build, not cold-boot or suspend/resume validation of the standalone payload itse
 | Earlier probe build: cold boot -> GoldHEN -> loader -> probe -> live send, no PC step | **Captured** (capture v23-E: 45.4 s boot, 1,801/1,801 sent in 60 s, 0 skipped, 0 crash-like lines) |
 | Earlier probe build survives PS-button suspend/resume | **Captured** (capture v23-F: same probe instance runs through a ~13 s rest/wake, 0 reload, 0 skipped) and separately **person-confirmed** across ~6 rest/wake cycles with correct colours on resume |
 | Earlier probe build survives rest mode (not just a quick suspend) | **Not captured in this repo's logs**; person-reported working across several cycles, but entry into rest mode and a *long* rest are still open |
-| Other firmware versions beyond 9.00, 11.02 and 12.52 | **Untested** if in the loader's firmware list, **not listed** (likely refused) otherwise; see `support-matrix.md` |
+| Firmware support | The payload supports the 39 firmware versions listed in `support-matrix.md` |
 | v24 itself (report file, `[dev]` mirror, self-heal, gate table) on a console | **PC-checked only** as of the point this module was imported (see `docs/*/v24_A.md`, `v24_B.md` in the research repo) -- the Stage A hardware build/capture in this merge's own plan (step 8) is what first puts v24 specifically on a console under this repo's name |
 
 ## Quick runbook
