@@ -1,3 +1,4 @@
+#include "hen_detect.h"
 // main.c -- ps4_ambient_light companion app.
 // More: docs/code-comments.md (companion-app/source/main.c:1)
 
@@ -21,6 +22,8 @@
 #include <orbis/Net.h>
 #include <orbis/ImeDialog.h>
 #include <orbis/CommonDialog.h>
+#include <orbis/MsgDialog.h>
+#include "app_version.h"
 #include <orbis/SystemService.h>
 
 #include "settings.h"
@@ -334,6 +337,61 @@ static void pad_flush(uint32_t nowMs)
     padin_resync(&g_padIn, g_padSamples, n, nowMs);
 }
 
+/* Startup-only selection: no services or persistent override. */
+static void hen_prompt_draw(int choice, bool unsupported)
+{
+    ui_canvas_clear(g_canvas, COL_BG0);
+    ui_text_draw(g_canvas, g_fonts->h1, PAGE_MARGIN_X, 145, unsupported ? "Unsupported HEN" : "Which HEN are you using?", COL_TEXT_HEADING);
+    ui_text_draw(g_canvas, g_fonts->pageSub, PAGE_MARGIN_X, 190, unsupported ? "HEN not supported by PS4 Ambilight" : "Select the HEN currently loaded on your PS4.", COL_TEXT_BODY);
+    if (unsupported) {
+        ui_text_draw(g_canvas, g_fonts->cardTitle, PAGE_MARGIN_X, 320, "The application will close automatically.", COL_WARN);
+    } else {
+        const char *options[] = {"GoldHEN", "NexHEN", "ps4HEN", "Neither of these"};
+        for (int i=0;i<4;i++) {
+            UiRect r=ui_rect(PAGE_MARGIN_X, 250+i*145, CONTENT_W, 116);
+            ui_fill_round_rect(g_canvas,r,ui_radius_all(RADIUS_PANEL),COL_PANEL_BG);
+            ui_text_draw(g_canvas,g_fonts->cardTitle,PAGE_MARGIN_X+32,315+i*145,options[i],i==choice?COL_AMBER:COL_TEXT_HEADING);
+            if(i==choice) ui_focus_ring(g_canvas,r,ui_radius_all(RADIUS_PANEL),3,2,COL_AMBER);
+        }
+        const UiHintItem hints[]={{"Up/Down","select"},{"\xE2\x9C\x95","confirm"},{"Options","exit"}};
+        ui_draw_hint_row(g_canvas,g_fonts,PAGE_MARGIN_X,930,hints,3);
+    }
+    ui_render_credit(g_canvas, g_fonts);
+    SDL_BlitSurface(g_canvasSurface, NULL, g_windowSurface, NULL);
+    SDL_UpdateWindowSurface(g_window);
+}
+static bool g_henManuallySelected = false;
+static bool choose_hen(void)
+{
+    hen_result r = hen_detect(0);
+    active_hen = r.kind;
+#ifdef AMB_FORCE_UNKNOWN
+    active_hen = HEN_UNKNOWN;
+#endif
+    printf("[HEN] %s raw=%llx errno=%d IPC=%d\n", hen_name(r.kind), (unsigned long long)r.raw, r.sdk_errno, r.ipc_signature);
+    if (active_hen != HEN_UNKNOWN) return true;
+    int choice=0; uint32_t prev=~0u;
+    hen_prompt_draw(choice, false);
+    if (g_padHandle < 0) { SDL_Delay(3000); return false; }
+    for (;;) {
+        SDL_Event ev; while(SDL_PollEvent(&ev)) if(ev.type==SDL_QUIT) return false;
+        OrbisPadData pad={0};
+        if(scePadReadState(g_padHandle,&pad)==0) {
+            uint32_t edge=pad.buttons & ~prev; prev=pad.buttons;
+            if(edge & ORBIS_PAD_BUTTON_OPTIONS) return false;
+            if(edge & ORBIS_PAD_BUTTON_UP) {choice=(choice+3)%4; hen_prompt_draw(choice,false);}
+            if(edge & ORBIS_PAD_BUTTON_DOWN) {choice=(choice+1)%4; hen_prompt_draw(choice,false);}
+            if(edge & ORBIS_PAD_BUTTON_CROSS) {
+                if(choice==3) {hen_prompt_draw(choice,true); SDL_Delay(3000); return false;}
+                active_hen=choice==0?HEN_GOLDHEN:choice==1?HEN_NEXHEN:HEN_PS4HEN;
+                g_henManuallySelected = true;
+                return true;
+            }
+        }
+        SDL_Delay(16);
+    }
+}
+
 // Home button: pending actions The work itself lives in plugin_install.c and shell_feed.c; the...
 // More: docs/code-comments.md (companion-app/source/main.c:307)
 
@@ -533,6 +591,8 @@ static void handle_home_input(bool up, bool down, bool left, bool right, bool cr
             // More: docs/code-comments.md (companion-app/source/main.c:546)
             if (home_plan(g_state.install, g_state.shell, g_state.loader).cta != CTA_TEST_STRIP) {
                 do_pending_actions();
+            } else if (active_hen != HEN_PS4HEN && !g_state.testRunning && g_cfg.shellEnabled && !g_state.shellFeedRunning) {
+                shell_request_start(shell_start_needs_approval());
             } else if (g_state.testRunning) {
                 g_state.testRunning = false;
                 set_status("Test strip stopped.", false);
@@ -552,6 +612,8 @@ static void handle_home_input(bool up, bool down, bool left, bool right, bool cr
             }
             break;
         case HOME_FOCUS_HELP:
+            static bool qrAttempted = false;
+            if (!qrAttempted) { qrAttempted = true; help_qr_init(); }
             g_state.screen = UI_SCREEN_HELP;
             scroll_snap(0.0f);
             break;
@@ -654,6 +716,7 @@ static void nudge_field(const MenuItem *item, int dir)
         return;
     }
 
+    if (active_hen == HEN_PS4HEN && (!strcmp(item->section,"shell") || !strcmp(item->key,"shell_autoload"))) { autoload_hint("Shell feed unavailable on ps4HEN."); return; }
     if (item->type == FIELD_ACTION) return; // buttons are pressed (cross), not nudged
 
     if (!strcmp(item->key, "shell_run_now")) {
@@ -662,6 +725,7 @@ static void nudge_field(const MenuItem *item, int dir)
         return;
     }
 
+    if (active_hen != HEN_GOLDHEN && !strcmp(item->key,"shell_autoload")) { autoload_hint("Autoload is currently available only on GoldHEN."); return; }
     if (!strcmp(item->key, "shell_autoload")) {
         // Edits GoldHEN's payload list, not this app's ini -- see toggle_autoload().
         toggle_autoload();
@@ -698,7 +762,17 @@ static void nudge_field(const MenuItem *item, int dir)
         next = cur + dir * item->step;
     }
     settings_set_i32(&g_cfg, item, next);
-    if (!strcmp(item->section, "shell") && !strcmp(item->key, "enabled")) on_shell_enabled_changed();
+    if (!strcmp(item->section, "shell") && !strcmp(item->key, "enabled")) {
+        if (!save_config()) {
+            g_cfg.shellEnabled = cur;
+            autoload_hint("Could not save Shell feed preference. Try again.");
+            return;
+        }
+        on_shell_enabled_changed();
+        if (g_cfg.shellEnabled) autoload_hint("Shell feed enabled. Start it from Home or Set up.");
+        else autoload_hint("Shell feed disabled. The loaded PRX will enter standby.");
+        return;
+    }
 
     char msg[128];
     if (item->type == FIELD_BOOL) snprintf(msg, sizeof(msg), "%s: %s.", item->label, next ? "On" : "Off");
@@ -746,27 +820,17 @@ static void handle_settings_input(bool up, bool down, bool left, bool right,
                 if (!strcmp(item->key, "shell_run_now")) {
                     // "Launch Ambilight payload" in the Shell feed card.
                     // More: docs/code-comments.md (companion-app/source/main.c:784)
+                    if (active_hen == HEN_PS4HEN) { autoload_hint("Shell feed unavailable on ps4HEN."); return; }
                     if (!g_cfg.shellEnabled) {
-                        autoload_hint("Launch Ambilight payload needs the Shell feed: turn the Shell feed switch on first.");
-                    } else if (g_state.install == UI_INSTALL_NONE) {
-                        autoload_hint("Launch Ambilight payload needs the plugin: install it from Home first.");
-                    } else if (g_state.install == UI_INSTALL_DISABLED) {
-                        autoload_hint("Launch Ambilight payload needs the plugin enabled: enable it from Home first.");
-                    } else if (!g_assetPresent[ASSET_PAYLOAD] || !g_assetPresent[ASSET_SHELL_PRX]) {
-                        autoload_hint("Launch Ambilight payload needs the Ambilight payload and shell feed files: install them from Home first.");
-                    } else if (g_state.shellFeedRunning) {
-                        // Its heartbeat is changing, so it is up: don't send it again.
-                        autoload_hint("Ambilight payload is already running.");
-                        app_notify(false, "Ambilight payload is already running.");
-                    } else if (g_state.shellFeedStarting) {
-                        // Sent a moment ago, no heartbeat yet: a second send now would only race the first.
-                        autoload_hint("Ambilight payload was just sent and is still starting up.");
-                        app_notify(false, "Ambilight payload was just sent and is still starting up.");
-                    } else {
-                        // Set up has no status line, so show launch_payload_now()'s result (sent, or why not) in the save bar.
-                        launch_payload_now();
-                        autoload_hint(g_state.statusLine);
+                        g_cfg.shellEnabled = 1;
+                        if (!save_config()) {
+                            g_cfg.shellEnabled = 0;
+                            autoload_hint("Could not save Shell feed preference. Try again.");
+                            return;
+                        }
+                        on_shell_enabled_changed();
                     }
+                    shell_request_start(shell_start_needs_approval());
                 } else {
                     // Default FIELD_ACTION handling: "Reset preset" (the only other action today).
                     // first press arms, second press does it.
@@ -844,6 +908,45 @@ static void handle_help_input(bool up, bool down, bool circle, bool cross, bool 
 
 // ---------------- Entry point ----------------
 
+static bool updateDialogOpen;
+static char promptedVersion[16], updateMessage[256];
+static OrbisMsgDialogParam updateParam;
+static OrbisMsgDialogUserMessageParam updateUser;
+static void poll_app_update_dialog(void)
+{
+    if (updateDialogOpen) {
+        if (sceMsgDialogUpdateStatus() != ORBIS_COMMON_DIALOG_STATUS_FINISHED) return;
+        OrbisMsgDialogResult result = {0};
+        int rc = sceMsgDialogGetResult(&result);
+        sceMsgDialogTerminate();
+        updateDialogOpen = false;
+        pad_flush(SDL_GetTicks());
+        if (rc == 0 && result.result == ORBIS_COMMON_DIALOG_RESULT_OK &&
+            result.buttonId == ORBIS_MSG_DIALOG_BUTTON_ID_YES) do_app_update_download();
+        pad_flush(SDL_GetTicks());
+        g_dirty = true;
+        return;
+    }
+    if (g_appBackgrounded || g_state.screen != UI_SCREEN_HOME || g_state.testRunning ||
+        !g_state.appUpdateVersion[0] || g_state.appPkgPath[0] || sceCommonDialogIsUsed() ||
+        !strcmp(promptedVersion, g_state.appUpdateVersion)) return;
+    snprintf(promptedVersion, sizeof(promptedVersion), "%s", g_state.appUpdateVersion);
+    if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_MESSAGE_DIALOG) < 0 || sceMsgDialogInitialize() < 0) return;
+    memset(&updateParam, 0, sizeof(updateParam));
+    memset(&updateUser, 0, sizeof(updateUser));
+    updateParam.baseParam.size = sizeof(updateParam.baseParam);
+    updateParam.baseParam.magic = (uint32_t)(ORBIS_COMMON_DIALOG_MAGIC_NUMBER + (uintptr_t)&updateParam.baseParam);
+    updateParam.size = sizeof(updateParam);
+    updateParam.mode = ORBIS_MSG_DIALOG_MODE_USER_MSG;
+    updateParam.userId = g_userId;
+    snprintf(updateMessage, sizeof(updateMessage), "PS4 Ambilight application update\n\nInstalled: " APP_VERSION "\nAvailable: %s\n\nDownload the update?", promptedVersion);
+    updateUser.msg = updateMessage;
+    updateUser.buttonType = ORBIS_MSG_DIALOG_BUTTON_TYPE_YESNO_FOCUS_NO;
+    updateParam.userMsgParam = &updateUser;
+    if (sceMsgDialogOpen(&updateParam) < 0) { sceMsgDialogTerminate(); return; }
+    updateDialogOpen = true;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -901,21 +1004,10 @@ int main(void)
 
     if (!pad_init()) printf("[main] controller not available\n");
 
-    // Load the ImeDialog and CommonDialog sysmodules at runtime before any sce*Dialog call;
-    // linking -lSceImeDialog alone crashes with PRX_NOT_RESOLVED_FUNCTION. [docs/code-comments.md]
-    if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_COMMON_DIALOG) < 0) {
-        printf("[main] sceSysmoduleLoadModuleInternal(COMMON_DIALOG) failed\n");
-    }
-    if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_IME_DIALOG) < 0) {
-        printf("[main] sceSysmoduleLoadModule(IME_DIALOG) failed\n");
-    }
-    int commonDialogRet = sceCommonDialogInitialize();
-    printf("[main] sceCommonDialogInitialize() = %d\n", commonDialogRet);
-
-    // Encodes once, up front, rather than on first Triangle press -- qrcodegen's Reed-Solomon pass is...
-    // More: docs/code-comments.md (companion-app/source/main.c:982)
-    if (!help_qr_init()) {
-        printf("[main] help_qr_init() failed -- QR popup will show the URL as text only\n");
+    if (!choose_hen()) {
+        ui_fonts_destroy(&fonts); free(g_homeStaticCache); SDL_FreeSurface(canvasSurface);
+        ui_canvas_destroy(canvas); SDL_DestroyWindow(window); SDL_Quit();
+        sceSystemServiceLoadExec("exit", NULL); return 0;
     }
 
     memset(&g_state, 0, sizeof(g_state));
@@ -941,7 +1033,7 @@ int main(void)
                    "Plugin not installed yet.", false);
     }
     // Always: the check also asks whether a newer companion app is out, which matters with nothing installed too.
-    start_background_update_check();
+
 
     // GoldHEN's plugin loader: read it once now so the very first frame of Home is right; a definite
     // OFF replaces whatever the line above said, because nothing else matters while it is off.
@@ -953,9 +1045,37 @@ int main(void)
     firmware_check();
 
     pad_input_setup();
+    if (g_henManuallySelected && g_padHandle >= 0) {
+        // Discard selection/startup history, then use a current snapshot as the
+        // authoritative held-button state. Cross release must not reach Home.
+        pad_flush(SDL_GetTicks());
+        OrbisPadData snap = {0};
+        if (scePadReadState(g_padHandle, &snap) == 0) {
+            PadSample sample = {snap.buttons, snap.timestamp};
+            padin_resync(&g_padIn, &sample, 1, SDL_GetTicks());
+        } else {
+            // Fail closed: suppress Cross until a release is observed.
+            g_padIn.ignore |= ORBIS_PAD_BUTTON_CROSS;
+        }
+    }
     scroll_snap(0.0f);
     g_screenCache = ui_screen_cache_create();
     frame_prof_init(&g_prof);
+    render_and_present();
+    g_dirty = false;
+    printf("[startup] first Home frame: %u ms after SDL init\n", SDL_GetTicks());
+    // Load the ImeDialog and CommonDialog sysmodules at runtime before any sce*Dialog call;
+    // linking -lSceImeDialog alone crashes with PRX_NOT_RESOLVED_FUNCTION. [docs/code-comments.md]
+    if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_COMMON_DIALOG) < 0) {
+        printf("[main] sceSysmoduleLoadModuleInternal(COMMON_DIALOG) failed\n");
+    }
+    if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_IME_DIALOG) < 0) {
+        printf("[main] sceSysmoduleLoadModule(IME_DIALOG) failed\n");
+    }
+    int commonDialogRet = sceCommonDialogInitialize();
+    printf("[main] sceCommonDialogInitialize() = %d\n", commonDialogRet);
+
+    start_background_update_check();
 
     uint32_t lastTicksMs = SDL_GetTicks();
 
@@ -1028,6 +1148,7 @@ int main(void)
             g_profStage = FP_POLL;
 
             poll_background_update_check();
+            poll_app_update_dialog();
 
             if (ime_is_open()) {
                 ImeHost host = ime_host();
@@ -1077,8 +1198,10 @@ int main(void)
                 // The claim goes over the loopback lease when the payload listens (lease_app_tick); the claim file is the fallback, kept at fg=0 otherwise.
                 bool driving = (g_cfg.shellEnabled || g_shellEnabledOnDisk) && !g_appBackgrounded &&
                                (screenHasLedFrame || g_state.testRunning);
-                bool leased = lease_app_tick(nowMs, driving);
-                claim_tick(&g_claim, nowMs, driving && !leased, claim_write_cb, NULL);
+                if (active_hen != HEN_PS4HEN) {
+                    bool leased = lease_app_tick(nowMs, driving);
+                    claim_tick(&g_claim, nowMs, driving && !leased, claim_write_cb, NULL);
+                }
                 sync_shell_summary();
                 shell_alive_poll(nowMs);
             }
@@ -1128,6 +1251,7 @@ int main(void)
     claim_tick(&g_claim, SDL_GetTicks(), false, claim_write_cb, NULL);
     claim_tick(&g_claim, SDL_GetTicks() + CLAIM_RETRY_MS + 1u, false, claim_write_cb, NULL);
 
+    if (updateDialogOpen) { sceMsgDialogClose(); sceMsgDialogTerminate(); }
     ime_shutdown();
     // Defensive final "off" if the signal was last left on -- this app has no plugin_unload-style...
     // More: docs/code-comments.md (companion-app/source/main.c:1240)

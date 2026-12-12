@@ -80,7 +80,7 @@ const MenuItem kMenuItems[] = {
       MENU_SCREEN_SETUP, "Shell feed", NULL },
     // FIELD_ACTION: sends the Ambilight payload (ps4-ambilight.bin) to GoldHEN's BinLoader (port 9090).
     // More: docs/code-comments.md (companion-app/source/settings.c:129)
-    { "Ambilight payload", "ui",     "shell_run_now",             FIELD_ACTION, OFF(shellAutoload),   0,     0,   1, NULL, 0,
+    { "Shell feed startup", "ui",     "shell_run_now",             FIELD_ACTION, OFF(shellAutoload),   0,     0,   1, NULL, 0,
       MENU_SCREEN_SETUP, "Shell feed", NULL },
 
     // Notifications: the real [notifications] enabled key the plugin and the shell feed read (and this
@@ -308,7 +308,7 @@ bool settings_action_text(const MenuItem *item, bool resetArmed, int presetIndex
 {
     if (!item || item->type != FIELD_ACTION || !out || outSize == 0) return false;
     if (!strcmp(item->key, "shell_run_now")) {
-        snprintf(out, outSize, "Launch Ambilight payload");
+        snprintf(out, outSize, "Start / retry Shell feed");
         return true;
     }
     if (!strcmp(item->key, "preset_reset")) {

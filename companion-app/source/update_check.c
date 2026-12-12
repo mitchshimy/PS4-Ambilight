@@ -44,34 +44,9 @@ static bool dev_update_base_url(char *out, size_t outSize)
 // More: docs/code-comments.md (companion-app/source/update_check.c:55)
 static bool check_for_plugin_update(void)
 {
-    // Hash the real .prx on disk first, not the cached sidecar -- the sidecar only gets written by...
-    // More: docs/code-comments.md (companion-app/source/update_check.c:69)
-    char installedHex[SHA256_HEX_SIZE];
-    bool hashedRealFile = sha256_hex_of_file(PLUGIN_PRX_PATH, installedHex, sizeof(installedHex));
-    if (!hashedRealFile && !read_installed_checksum(installedHex, sizeof(installedHex))) {
-        printf("[update-check] FAILED: couldn't hash %s and no readable sidecar\n", PLUGIN_PRX_PATH);
-        return false;
-    }
-
-    char shaAssetUrl[256];
-    const char *acceptHdr = NULL;
-    if (!resolve_asset_url(PLUGIN_CHECKSUM_ASSET_NAME, shaAssetUrl, sizeof(shaAssetUrl), &acceptHdr)) {
-        printf("[update-check] FAILED: resolve_asset_url(%s)\n", PLUGIN_CHECKSUM_ASSET_NAME);
-        return false;
-    }
-
-    char remoteHex[512]; // checksum sidecar is tiny; generous vs. a bare 65
-    if (!http_download_text(shaAssetUrl, remoteHex, sizeof(remoteHex), acceptHdr)) {
-        printf("[update-check] FAILED: http_download_text(%s)\n", shaAssetUrl);
-        return false;
-    }
-
-    bool matches = sha256_hex_matches(installedHex, remoteHex);
-    printf("[update-check] source=%s\n  installed=%s\n  remote_url=%s\n  remote=%.64s\n  result=%s\n",
-           hashedRealFile ? "hashed real .prx" : "fallback sidecar", installedHex, shaAssetUrl, remoteHex,
-           matches ? "up to date" : "UPDATE AVAILABLE");
-
-    return !matches;
+    char hex[SHA256_HEX_SIZE];
+    return !sha256_hex_of_file(PLUGIN_PRX_PATH, hex, sizeof(hex)) ||
+        !sha256_hex_matches(hex, "17de8232caf408e4bcd01c5bcb8aa2ac8d73483c33e8b346408388f36737d8a9");
 }
 
 // Same question as check_for_plugin_update(), for one of the two shell feed files: is what is on disk...
@@ -177,7 +152,7 @@ static void *update_check_thread_fn(void *unused)
         if (r == 1) available |= 1 << ASSET_SHELL_PRX;
     }
     if (want & (1 << ASSET_PAYLOAD)) {
-        int r = check_shell_asset_update(PAYLOAD_ASSET_NAME, PAYLOAD_PATH);
+        int r = check_shell_asset_update(PAYLOAD_ASSET_NAME, PAYLOAD_READ_PATH);
         if (r >= 0) known |= 1 << ASSET_PAYLOAD;
         if (r == 1) available |= 1 << ASSET_PAYLOAD;
     }
@@ -253,7 +228,7 @@ void poll_background_update_check(void)
         // Once per version per launch, in the console's notification bar (it follows the Notifications switch).
         if (appResult == 1 && strcmp(g_appNotified, g_appUpdateVersion) != 0) {
             snprintf(g_appNotified, sizeof(g_appNotified), "%s", g_appUpdateVersion);
-            app_notify(false, "App update v%s available.", g_appUpdateVersion);
+            // Native update dialogue is handled on the main thread.
         }
     }
     bool appNewer = g_appUpdateVersion[0] != '\0';

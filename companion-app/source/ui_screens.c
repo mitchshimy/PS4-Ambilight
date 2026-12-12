@@ -1,3 +1,5 @@
+#include "hen_detect.h"
+#include "shell_feed.h"
 // ui_screens.c -- Home / Set up / Customization, transcribed from home.html, setup.html and...
 // More: docs/code-comments.md (companion-app/source/ui_screens.c:1)
 
@@ -275,7 +277,9 @@ static int build_group_cards(MenuScreen screen, const AmbientConfig *cfg, int fo
                     field.armed = !strcmp(item->key, "preset_reset") && preset_reset_is_armed();
                     if (vb->n < 24) {
                         char *d = vb->s[vb->n++];
-                        if (!settings_action_text(item, preset_reset_is_armed(), preset_active(), d, 40))
+                        if (!strcmp(item->key, "shell_run_now"))
+                            snprintf(d, 40, "%s", shell_start_label());
+                        else if (!settings_action_text(item, preset_reset_is_armed(), preset_active(), d, 40))
                             snprintf(d, 40, "%s", item->label);
                         field.value = d;
                     }
@@ -372,7 +376,7 @@ static void help_cards_init(UiCard out[HELP_CARD_COUNT])
         "Ambilight payload, runs the Ambilight payload immediately, and later updates or repairs "
         "them. Autoload at boot runs the Ambilight payload whenever GoldHEN starts; "
         "without it, use Launch Ambilight payload in Set up to start it without rebooting -- "
-        "it sends the Ambilight payload straight to GoldHEN's BinLoader (port 9090). "
+        "it sends the Ambilight payload straight to the active HEN's BinLoader (port 9090). "
         "Autoload and Launch Ambilight payload both need the plugin, the shell feed and the "
         "Ambilight payload installed first. Run on firmware 9.00, 11.02 and 12.52. "
         "Firmware that is not in the payload's list is not supported; see "
@@ -775,7 +779,7 @@ static void render_settings_screen(UiCanvas *c, const UiFonts *f, const AmbientC
 // Home
 // More: docs/code-comments.md (companion-app/source/ui_screens.c:760)
 
-static void render_home_credit(UiCanvas *c, const UiFonts *f);
+void ui_render_credit(UiCanvas *c, const UiFonts *f);
 
 // Home banners and button (plugin + shell feed) With the shell feed off, Home draws ONE banner (the...
 // More: docs/code-comments.md (companion-app/source/ui_screens.c:766)
@@ -919,15 +923,15 @@ static void shell_banner_text(const UiState *st, const AmbientConfig *cfg, UiCol
                 *title = "Shell feed running";
                 snprintf(desc, dn, cfg->shellAutoload
                          ? "Ambilight payload is running. Autoload at boot is on."
-                         : "Ambilight payload is running. Autoload is off, so turn it on in Set up to start it after a reboot.");
+                         : "Ambilight payload is running. Launch it again after a reboot if needed.");
             } else if (st->shellFeedStarting) {
                 *title = "Shell feed starting";
-                snprintf(desc, dn, "Ambilight payload sent to GoldHEN. It should be running in a few seconds.");
+                snprintf(desc, dn, "Waiting for BinLoader and Shell feed to become ready.");
             } else {
                 *title = "Shell feed installed";
                 snprintf(desc, dn, cfg->shellAutoload
                          ? "Ambilight payload and ps4_shell_feed.prx are in place. Autoload at boot is on."
-                         : "Ambilight payload and ps4_shell_feed.prx are in place. Autoload is off: run the Ambilight payload from GoldHEN, or turn it on in Set up.");
+                         : "Ambilight payload and ps4_shell_feed.prx are in place. Start Shell feed below.");
             }
             break;
     }
@@ -948,6 +952,9 @@ static void home_cta_label(const UiState *st, const HomePlan *plan, char *label,
         case CTA_INSTALL_ALL:    snprintf(label, n, "Install all (%d)", plan->pending); *icon = ICON_DOWNLOAD; return;
         case CTA_UPDATE_ALL:     snprintf(label, n, "Update all (%d)", plan->pending);  *icon = ICON_REFRESH;  return;
         default: break;
+    }
+    if (!st->testRunning && st->shell.state == SHELL_OK && !st->shellFeedRunning) {
+        snprintf(label, n, "%s", shell_start_label()); *icon = ICON_ACTIVITY; return;
     }
     if (st->testRunning) { snprintf(label, n, "Stop test");  *icon = ICON_STOP;     *fill = COL_CYAN; }
     else                 { snprintf(label, n, "Test strip"); *icon = ICON_ACTIVITY; }
@@ -981,7 +988,7 @@ void ui_render_home_static(UiCanvas *c, const UiFonts *f, const AmbientConfig *c
     ui_text_draw_box(c, f->h1, PAGE_MARGIN_X, 64.0f, 0.0f, "PS4 Ambilight", COL_TEXT_HEADING);
     float subTop = 64.0f + ui_font_line_normal(f->h1) + 12.0f;
     ui_text_draw_box(c, f->pageSub, PAGE_MARGIN_X, subTop, 0.0f,
-                      "Screen-reactive ambient lighting for your PS4, powered by GoldHEN.", COL_TEXT_BODY);
+                      active_hen == HEN_PS4HEN ? "Screen-reactive ambient lighting for your PS4, powered by ps4HEN." : active_hen == HEN_NEXHEN ? "Screen-reactive ambient lighting for your PS4, powered by NexHEN." : "Screen-reactive ambient lighting for your PS4, powered by GoldHEN.", COL_TEXT_BODY);
 
     // .toast (and the firmware warning, which is the same panel and yields to the toast)
     {
@@ -1144,12 +1151,12 @@ void ui_render_home_static(UiCanvas *c, const UiFonts *f, const AmbientConfig *c
         }
     }
 
-    render_home_credit(c, f);
+    ui_render_credit(c, f);
 }
 
 // "by Shimy", bottom-right of Home.
 // More: docs/code-comments.md (companion-app/source/ui_screens.c:1114)
-static void render_home_credit(UiCanvas *c, const UiFonts *f)
+void ui_render_credit(UiCanvas *c, const UiFonts *f)
 {
     UiFont *nameFont = f->credit ? f->credit : f->cta;   // Michroma, or Space Grotesk if that file is missing
     const char *by   = "by";

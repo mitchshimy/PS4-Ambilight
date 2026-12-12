@@ -100,6 +100,7 @@ void ui_render_cached(UiCanvas *c, const UiFonts *f, const AmbientConfig *cfg, c
 
 // Draws every part of Home except the LED edge frame (led_frame.c's job, driven by...
 // More: docs/code-comments.md (companion-app/source/ui_screens.h:108)
+void ui_render_credit(UiCanvas *c, const UiFonts *f);
 void ui_render_home_static(UiCanvas *c, const UiFonts *f, const AmbientConfig *cfg, const UiState *st);
 
 // Total content height of the current settings screen, so the caller
