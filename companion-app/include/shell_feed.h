@@ -19,6 +19,9 @@ void lease_app_shutdown(void);                      // on exit: release and clos
 void rescan_shell_files(void);
 void sync_shell_summary(void);
 bool launch_payload_now(void);
+void shell_request_start(bool approveBinloader);
+const char *shell_start_label(void);
+bool shell_start_needs_approval(void);
 void shell_alive_poll(uint32_t nowMs);   // call every frame; updates g_state.shellFeedRunning / shellFeedStarting
 void do_shell_repair(void);
 bool read_autoload_on(void);
