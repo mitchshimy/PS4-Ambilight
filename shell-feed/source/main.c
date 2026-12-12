@@ -1,3 +1,4 @@
+#include "update_notice.h"
 // shell_probe v24: v23 plus the four Phase 3 leftovers (docs/integration_plan_v2.md): report file...
 // More: docs/code-comments.md (shell-feed/source/main.c:1)
 
@@ -114,6 +115,14 @@ s32 attr_module_hidden module_start(s64 argc, const void *args)
     shell_diag(" report thread: compiled out (SHELL_REPORT_FILE=0)\n");
 #endif
 
+    if (isCompositor) {
+        OrbisPthread update; OrbisPthreadAttr attr;
+        if (!scePthreadAttrInit(&attr)) {
+            if (!scePthreadAttrSetstacksize(&attr, 256 * 1024))
+                scePthreadCreate(&update, &attr, ambient_shell_update_worker, NULL, "shell_update");
+            scePthreadAttrDestroy(&attr);
+        }
+    }
     shell_diag(" module_start done, reporter thread running\n");
     return 0;
 }

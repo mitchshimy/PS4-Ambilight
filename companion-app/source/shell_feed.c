@@ -39,7 +39,7 @@
 void rescan_shell_files(void)
 {
     g_assetPresent[ASSET_SHELL_PRX] = file_size_of(SHELL_PRX_PATH) > 0;
-    g_assetPresent[ASSET_PAYLOAD]   = file_size_of(PAYLOAD_READ_PATH) > 0;
+    g_assetPresent[ASSET_PAYLOAD]   = active_hen != HEN_PS4HEN && file_size_of(PAYLOAD_READ_PATH) > 0;
     if (!g_assetPresent[ASSET_SHELL_PRX]) g_assetUpdate[ASSET_SHELL_PRX] = false;
     if (!g_assetPresent[ASSET_PAYLOAD])   g_assetUpdate[ASSET_PAYLOAD]   = false;
 }
@@ -52,7 +52,7 @@ void sync_shell_summary(void)
                     : g_assetUpdate[ASSET_SHELL_PRX]   ? ASSET_UPDATE : ASSET_PRESENT;
     AssetStatus bin = !g_assetPresent[ASSET_PAYLOAD]   ? ASSET_MISSING
                     : g_assetUpdate[ASSET_PAYLOAD]     ? ASSET_UPDATE : ASSET_PRESENT;
-    ShellSummary now = shell_summarize(active_hen != HEN_PS4HEN && g_cfg.shellEnabled != 0, prx, bin);
+    ShellSummary now = shell_summarize_required(g_cfg.shellEnabled != 0, prx, bin, active_hen != HEN_PS4HEN);
     if (!shell_summary_equal(&now, &g_state.shell)) {
         g_state.shell = now;
         g_dirty = true;
@@ -136,7 +136,7 @@ const char *shell_start_label(void)
 {
     if (g_state.shellFeedStarting) return "Starting Shell feed...";
     if (g_state.shellFeedRunning) return "Shell feed ready";
-    if (active_hen == HEN_PS4HEN) return "Unavailable on ps4HEN";
+    if (active_hen == HEN_PS4HEN) return "Manual payload required";
     return active_hen == HEN_NEXHEN && g_binloaderState == 0 ? "Enable BinLoader & Start Shell feed" : "Start Shell feed";
 }
 bool shell_start_needs_approval(void) { return active_hen == HEN_NEXHEN && g_binloaderState == 0; }
@@ -151,7 +151,7 @@ static void *payload_worker(void *unused)
 }
 void shell_request_start(bool approveBinloader)
 {
-    if (active_hen == HEN_PS4HEN) return;
+    if (active_hen == HEN_PS4HEN) { autoload_hint("Send the Ambilight payload externally to start Shell feed."); return; }
     rescan_shell_files();
     {
         int fd = sceKernelOpen(APP_DATA_DIR "/ps4_shell_feed_off", 0, 0);
@@ -181,7 +181,6 @@ void shell_request_start(bool approveBinloader)
 
 void shell_alive_poll(uint32_t nowMs)
 {
-    if (active_hen == HEN_PS4HEN) return;
     static uint32_t lastPollMs = 0, lastChangeMs = 0;
     static char lastText[32];
     static bool haveBaseline = false;
@@ -210,7 +209,7 @@ void shell_alive_poll(uint32_t nowMs)
     if (g_payloadSentPending) { g_payloadSentPending = false; g_payloadSentOnce = true; g_payloadSentMs = nowMs; }
     if (nowMs - lastPollMs < SHELL_ALIVE_POLL_MS) return;
     lastPollMs = nowMs;
-    if (worker == 0 && !g_startRequested && !g_payloadSentOnce && !g_state.shellFeedRunning) {
+    if (active_hen != HEN_PS4HEN && worker == 0 && !g_startRequested && !g_payloadSentOnce && !g_state.shellFeedRunning) {
         int state = binloader_config(false);
         if (state != g_binloaderState) { g_binloaderState = state; g_dirty = true; }
     }
@@ -254,8 +253,8 @@ void shell_alive_poll(uint32_t nowMs)
     }
     if (g_payloadSentOnce && nowMs - g_payloadSentMs >= PAYLOAD_STARTING_MS) {
         g_payloadSentOnce = false;
-        set_status("Shell feed did not respond. Check BinLoader and retry.", true);
-        autoload_hint("Shell feed did not respond. Check BinLoader and retry.");
+        set_status(active_hen == HEN_GOLDHEN ? "Shell feed did not respond. Check Payload Server and retry." : "Shell feed did not respond. Check BinLoader and retry.", true);
+        autoload_hint(active_hen == HEN_GOLDHEN ? "Shell feed did not respond. Check Payload Server and retry." : "Shell feed did not respond. Check BinLoader and retry.");
     }
     //   // it came up; a later stop is not "starting"
     bool starting = g_cfg.shellEnabled && !running && (g_startRequested || worker == 1 || g_payloadSentOnce);
@@ -364,7 +363,7 @@ static bool send_payload(char *message, size_t capacity)
     int sock = socket(AF_INET, SOCK_STREAM, 0);
     if (sock < 0) {
         free(buf);
-        snprintf(message, capacity, "%s", "Ambilight payload: socket() failed -- BinLoader may not be running.");
+        snprintf(message, capacity, "%s", "Ambilight payload: socket() failed.");
         return false;
     }
     struct sockaddr_in addr;
@@ -383,7 +382,7 @@ static bool send_payload(char *message, size_t capacity)
         close(sock); sock = -1;
         if (active_hen == HEN_GOLDHEN) {
             g_workerNeedsBinloaderNotice = true;
-            free(buf); snprintf(message, capacity, "Enable BinLoader in GoldHEN settings, then retry Shell feed."); return false;
+            free(buf); snprintf(message, capacity, "Payload Server unavailable. Enable it in GoldHEN > Server Settings, then retry."); return false;
         }
         int state = binloader_config(false);
         if (state == 0 && !g_binloaderApproved) {
@@ -427,7 +426,7 @@ static bool send_payload(char *message, size_t capacity)
     free(buf);
 
     if (!ok) {
-        snprintf(message, capacity, "%s", "Ambilight payload: send to BinLoader failed partway through.");
+        snprintf(message, capacity, "%s", "Ambilight payload: send failed partway through.");
         return false;
     }
 
@@ -449,8 +448,9 @@ void do_shell_repair(void)
     // them; an already-existing folder is not an error.
     refresh_dev_base_url();
     APP_MKDIR(SHELL_DIR);
+    APP_MKDIR(AMB_CACHE);
     if (active_hen == HEN_NEXHEN) APP_MKDIR("/data/nexHEN");
-    APP_MKDIR(PAYLOADS_DIR);
+    if (active_hen != HEN_PS4HEN) APP_MKDIR(PAYLOADS_DIR);
     rescan_shell_files();
 
     struct { AssetId id; const char *name; const char *dst; const char *stage; const char *label; } jobs[2] = {
@@ -459,7 +459,7 @@ void do_shell_repair(void)
     };
 
     int installed = 0, updated = 0;
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < (active_hen == HEN_PS4HEN ? 1 : 2); i++) {
         bool wasThere = file_size_of(jobs[i].dst) > 0;
         if (wasThere && !g_assetUpdate[jobs[i].id]) continue;   // fine as it is
 
@@ -481,6 +481,10 @@ void do_shell_repair(void)
     }
     rescan_shell_files();
 
+    if (active_hen == HEN_PS4HEN) {
+        set_status("Shell feed PRX ready. Send the Ambilight payload externally.", false);
+        return;
+    }
     if (installed > 0) {
         // Install succeeded: run the launcher immediately via BinLoader so the shell feed is live right now...
         // More: docs/code-comments.md (companion-app/source/shell_feed.c:324)
@@ -488,7 +492,7 @@ void do_shell_repair(void)
         if (!launched) {
             set_status(g_cfg.shellAutoload
                 ? "Shell feed installed. It also loads next time the active HEN starts (Autoload is on)."
-                : "Shell feed installed. Run the Ambilight payload via Launch Ambilight payload in Set up, or enable BinLoader and retry.", false);
+                : "Shell feed installed. Run the Ambilight payload via Launch Ambilight payload in Set up, or retry from Home.", false);
         } else if (g_cfg.shellAutoload) {
             set_status("Shell feed startup requested. Autoload at boot is also on.", false);
         }

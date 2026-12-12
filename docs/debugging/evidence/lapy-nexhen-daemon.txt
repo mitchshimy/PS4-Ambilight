@@ -1,0 +1,3 @@
+[INFO] [FPS] No game in focus; sampling stopped
+[INFO] [FPS] Game app=60000f0c pid=-1 (no CUSA process yet); game overlay off, FPS counter on
+[PASS] [Cheats] Loaded 0 cheats for LAPY20002 01.08 (eboot.bin) from 0 file(s); left out 0 for other versions, 0 for other executables

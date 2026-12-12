@@ -541,7 +541,7 @@ need a debug build or a network capture. It is **off by default**.
    ```
 
 2. Start the game and play for a minute.
-3. Copy `/data/ps4-ambilight/ps4_ambient_report_<TITLEID>.txt` off the console (using an FTP server available on your HEN).
+3. Copy `/data/ps4-ambilight/reports/ps4_ambient_report_<TITLEID>.txt` off the console (using an FTP server available on your HEN).
 4. Open a [Game report](../../issues/new?template=title-report.yml), say whether it works, the
    strip stays dark, or the game crashed, and paste the file in.
 

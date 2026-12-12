@@ -15,7 +15,7 @@ volatile uint32_t g_captureFileEnabled = 0;   // ini [dev] capture_file (optiona
 
 #if (__FINAL__) == 0
 
-#define CAPTURE_PATH_PREFIX  AMBILIGHT_DATA_DIR "/ps4_ambient_capture_"
+#define CAPTURE_PATH_PREFIX  AMB_CAPTURES "/ps4_ambient_capture_"
 #define CAPTURE_PATH_SUFFIX  ".bin"
 #define CAPTURE_PATH_MAX     96
 #define CAPTURE_FLUSH_MIN    4096u   // write when this much is waiting, or every 5 s, or when the buffer filled up
@@ -97,6 +97,8 @@ static void capture_build_path(void)
 static int capture_write(const uint8_t *buf, size_t len, int truncate)
 {
     int32_t flags = truncate ? (0x0001 | 0x0200 | 0x0400) : (0x0001 | 0x0008);
+    sceKernelMkdir(AMB_REPORTS, 0777);
+    sceKernelMkdir(AMB_CAPTURES, 0777);
     int32_t fd = sceKernelOpen(s_path, flags, 0777);
     if (fd < 0) return -1;
     size_t done = 0;

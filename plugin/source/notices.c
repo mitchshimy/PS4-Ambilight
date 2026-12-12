@@ -59,6 +59,13 @@ static void version_notice(void)
             previous = parsed; had = true;
         }
     }
+    sceKernelMkdir(AMB_STATE, 0777);
+    int32_t mirror = sceKernelOpen(AMB_STATE "/ps4_ambient_version_full", 0x601, 0777);
+    if (mirror >= 0) { sceKernelWrite(mirror, AMBIENT_VERSION_STRING "\n", sizeof(AMBIENT_VERSION_STRING)); sceKernelClose(mirror); }
+    char marker[16];
+    int marker_len = snprintf(marker, sizeof(marker), "%08x\n", (unsigned)cur);
+    mirror = sceKernelOpen(AMB_STATE "/ps4_ambient_version", 0x601, 0777);
+    if (mirror >= 0) { sceKernelWrite(mirror, marker, marker_len); sceKernelClose(mirror); }
     if (had && previous == full) return;
     fd = sceKernelOpen(FULL_VERSION_MARKER, 0x0001 | 0x0200 | 0x0400, 0777);
     if (fd >= 0) {

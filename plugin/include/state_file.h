@@ -10,7 +10,7 @@
 
 #include "ambilight_paths.h"
 
-#define STATE_PATH        AMBILIGHT_DATA_DIR "/ps4_ambient_state"
+#define STATE_PATH        AMB_CLAIM
 #define STATE_TITLE_LEN    9    // PS4 title IDs are always exactly this (e.g. "CUSA00000")
 
 // "v1 fg=0 seq=000000 title=CUSA00000\n" -- 6+1+5+6+7+9+1 = 35 bytes, constant for every fg (0/1, one...

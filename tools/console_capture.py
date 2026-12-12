@@ -2,7 +2,7 @@
 """console_capture.py -- read the capture file a DEBUG build writes on the console (v4.0.1).
 
 With  [dev] capture_file=1  in /data/ps4-ambilight/ps4_ambient_light.ini  (no dev_ip needed) the plugin keeps every
-debug packet in  /data/ps4-ambilight/ps4_ambient_capture_<TITLEID>.bin.  Copy that file to a PC and:
+debug packet in  /data/ps4-ambilight/reports/captures/ps4_ambient_capture_<TITLEID>.bin.  Copy that file to a PC and:
 
     python console_capture.py info     ps4_ambient_capture_CUSA06014.bin
     python console_capture.py to-flk   ps4_ambient_capture_CUSA06014.bin sf6.flk     # then: python flicker_capture.py analyze sf6.flk

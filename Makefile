@@ -2,9 +2,9 @@ OO_PS4_TOOLCHAIN ?= /opt/OpenOrbis/PS4Toolchain
 CC := clang
 LD := ld.lld
 OUT := build/game$(if $(filter 1,$(DEBUG)),-debug,)
-SOURCES := $(wildcard plugin/source/*.c) common/plugin_common.c crt/crtprx.c third_party/minhook-hde64/hde64.c
+SOURCES := $(wildcard plugin/source/*.c) common/plugin_common.c common/update_notice.c common/update_version.c crt/crtprx.c third_party/minhook-hde64/hde64.c
 OBJECTS := $(addprefix $(OUT)/,$(SOURCES:.c=.o))
-CFLAGS := --target=x86_64-pc-freebsd12-elf -MMD -MP -fPIC -funwind-tables -D__FINAL__=$(if $(filter 1,$(DEBUG)),0,1) -D__USE_PRINTF__ -isysroot $(OO_PS4_TOOLCHAIN) -isystem $(OO_PS4_TOOLCHAIN)/include -Iplugin/include -Icommon -Ithird_party/minhook-hde64 $(if $(filter 1,$(DEBUG)),-g,)
+CFLAGS := --target=x86_64-pc-freebsd12-elf -MMD -MP -fPIC -funwind-tables -D__FINAL__=$(if $(filter 1,$(DEBUG)),0,1) -D__USE_PRINTF__ -isysroot $(OO_PS4_TOOLCHAIN) -isystem $(OO_PS4_TOOLCHAIN)/include -Iplugin/include -Icommon -Icompanion-app/include -Ithird_party/minhook-hde64 $(if $(filter 1,$(DEBUG)),-g,)
 .PHONY: all clean
 all: $(OUT)/ps4_ambient_light.prx
 $(OUT)/%.o: %.c

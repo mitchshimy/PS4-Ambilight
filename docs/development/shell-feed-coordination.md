@@ -23,6 +23,10 @@ progress or flip activity, with one launch-time exception: the plugin does not c
 DDP send, because a title is "foreground" seconds before it can drive the strip (see
 [launch-gap-test](../debugging/launch-gap-test.md)).
 
+## Homebrew capture
+
+Console testing also confirms that Shell Feed can stream the actual application colors of compatible homebrew (including Itemzflow), even when the game plugin never loads or cannot initialize its video libraries. This is not universal: Lapy’s PS4 Player requires the game plugin in the tested setup. NexHEN currently shows a non-CUSA plugin-loading limitation; see [homebrew plugin loading](../debugging/nexhen-homebrew-plugin-loading.md). The lease and capture implementation are unchanged.
+
 ## The loopback lease
 
 The primary hand-off channel. The file sections of this page below still apply as the **fallback**, used only when no lease

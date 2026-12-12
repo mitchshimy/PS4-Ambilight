@@ -12,6 +12,8 @@ on-console settings app.
 
 ### v4.0.3
 
+- Netflix compatibility: accept narrowly validated executable SPRX mappings with a clear commitment bit; retain hook diagnostics and failure notification. Base PS4 cross-HEN tests passed (20/20); PS4 Pro pending. [Investigation](docs/debugging/netflix-hook-memory-validation.md).
+
 - Independent multi-HEN game capture and Shell Feed integration.
 - Companion v1.04: HEN detection with manual fallback, HEN-specific installation and Shell Feed startup controls.
 - NexHEN supports app-assisted BinLoader activation; GoldHEN requires manual activation with a native notification. ps4HEN does not support Shell Feed.

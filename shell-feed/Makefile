@@ -3,10 +3,10 @@ CC := clang
 LD := ld.lld
 OUT := build$(if $(filter 1,$(DEBUG)),-debug,)
 SHARED := tiling pixel_formats zones gamma color_processing settings config ambient_hook_plan ambient_relocator
-SOURCES := $(wildcard source/*.c) $(addprefix ../plugin/source/,$(addsuffix .c,$(SHARED))) ../common/plugin_common.c ../third_party/minhook-hde64/hde64.c
+SOURCES := $(wildcard source/*.c) $(addprefix ../plugin/source/,$(addsuffix .c,$(SHARED))) ../common/plugin_common.c ../common/update_notice.c ../common/update_version.c ../third_party/minhook-hde64/hde64.c
 OBJECTS := $(addprefix $(OUT)/,$(notdir $(SOURCES:.c=.o)))
 VPATH := source:../plugin/source:../common:../crt:../third_party/minhook-hde64
-CFLAGS := --target=x86_64-pc-freebsd12-elf -MMD -MP -fPIC -funwind-tables -D__FINAL__=$(if $(filter 1,$(DEBUG)),0,1) -D__USE_PRINTF__ -isysroot $(OO_PS4_TOOLCHAIN) -isystem $(OO_PS4_TOOLCHAIN)/include -Iinclude -I../plugin/include -I../common -I../third_party/minhook-hde64 $(if $(filter 1,$(DEBUG)),-g,)
+CFLAGS := --target=x86_64-pc-freebsd12-elf -MMD -MP -fPIC -funwind-tables -D__FINAL__=$(if $(filter 1,$(DEBUG)),0,1) -D__USE_PRINTF__ -isysroot $(OO_PS4_TOOLCHAIN) -isystem $(OO_PS4_TOOLCHAIN)/include -Iinclude -I../plugin/include -I../common -I../companion-app/include -I../third_party/minhook-hde64 $(if $(filter 1,$(DEBUG)),-g,)
 all: $(OUT)/ps4_shell_feed.prx
 $(OUT)/%.o: %.c
 	mkdir -p $(OUT)

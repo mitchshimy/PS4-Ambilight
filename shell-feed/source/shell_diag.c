@@ -7,6 +7,9 @@ void shell_diag(const char *fmt, ...) {
     va_list ap; va_start(ap, fmt); vsnprintf(msg+n, sizeof(msg)-n-1, fmt, ap); va_end(ap);
     size_t len = strlen(msg); if (len && msg[len-1] != '\n') msg[len++] = '\n'; msg[len] = 0;
     sceKernelDebugOutText(0, msg);
-    int fd = open("/data/ps4_shell_feed_phase13.log", O_WRONLY|O_CREAT|O_APPEND, 0644);
+    sceKernelMkdir(AMB_ROOT, 0777);
+    sceKernelMkdir(AMB_REPORTS, 0777);
+    sceKernelMkdir(AMB_DEBUG, 0777);
+    int fd = open(AMB_DEBUG "/ps4_shell_feed_phase13.log", O_WRONLY|O_CREAT|O_APPEND, 0644);
     if (fd >= 0) { (void)write(fd, msg, len); close(fd); }
 }

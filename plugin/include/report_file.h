@@ -11,7 +11,7 @@
 #include "ambilight_paths.h"
 #include "tile_select.h"
 
-#define REPORT_PATH_PREFIX   AMBILIGHT_DATA_DIR "/ps4_ambient_report_"
+#define REPORT_PATH_PREFIX   AMB_REPORTS "/ps4_ambient_report_"
 #define REPORT_PATH_SUFFIX   ".txt"
 #define REPORT_PATH_MAX      96
 #define REPORT_TEXT_MAX      2048

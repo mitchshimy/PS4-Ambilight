@@ -1,0 +1,167 @@
+[CUSA00127] ---- plugin_load entered: plugin 4.0.3 build 8e50f8b, proc_info ok (pid 198, title ID 'CUSA00127', app version '')
+[CUSA00127] config loaded: report_file 1, notifications on, wled_host set, parse_failed 0, default_created 0, bad_values 0
+[CUSA00127] notice sent: Ambilight: plugin started in CUSA00127 (v4.0.3). Checking the video hooks next.
+[CUSA00127] zone geometry built
+[CUSA00127] snapshot (before our loads): handle 55 name libSceVideoOut.sprx
+[CUSA00127] snapshot (before our loads): handle 56 name libSceGnmDriver.sprx
+[CUSA00127] snapshot (before our loads): 33 modules, highest handle 142; loaded by the title: VideoOut 55, GnmDriver 56, GnmDriverForNeoMode 0 (0 = not loaded)
+[CUSA00127] libSceVideoOut: load rc 0, handle 55; libSceGnmDriver: load rc 0, handle 56
+[CUSA00127] required symbols: sceVideoOutRegisterBuffers found, sceGnmSubmitAndFlipCommandBuffers found
+[CUSA00127] optional symbols: sceVideoOutSubmitFlip found, sceGnmSubmitAndFlipCommandBuffersForWorkload found
+[CUSA00127] other symbols: SystemServiceGetStatus found, kernel VirtualQuery found, MapDirectMemory2 found, MapDirectMemory found, Munmap found, Mprotect found, IsNeoMode found
+[CUSA00127] console: sceKernelIsNeoMode = 0 (1 PS4 Pro, 0 base PS4, -1 unknown)
+[CUSA00127] first byte at hook targets (0xE9 = forwarding stub, refused): RegisterBuffers 0x55, GnmSubmitAndFlip 0x55, SubmitFlip 0x55, GnmWorkload 0x55
+[CUSA00127] NexHEN live hooks enabled by default
+[CUSA00127] live hook 0: rc=0 installed=1 stolen=14
+[CUSA00127] HOOK-DIAG index=0 stage=complete rc=0 stolen=14 trampoline=28
+[CUSA00127] HOOK-DIAG region=800448000-800460000 prot=5
+[CUSA00127] HOOK-DIAG query=800450000 length=16384 committed=0 flags=1 type=0
+[CUSA00127] HOOK-DIAG query raw +0: 00 80 44 00 08 00 00 00 00 00 46 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA00127] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 01 6c 69 62 53 63 65 56 69 64 65 6f 4f 75 74 2e 
+[CUSA00127] HOOK-DIAG query raw +48: 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA00127] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 55 41 54 53 50 48 85 d2 b8 02 00 29 80 0f 84 a0 00 00 00 4d 89 c6 4d 
+[CUSA00127] live hook 1: rc=0 installed=1 stolen=15
+[CUSA00127] HOOK-DIAG index=1 stage=complete rc=0 stolen=15 trampoline=29
+[CUSA00127] HOOK-DIAG region=800468000-800474000 prot=5
+[CUSA00127] HOOK-DIAG query=800468000 length=16384 committed=0 flags=1 type=0
+[CUSA00127] HOOK-DIAG query raw +0: 00 80 46 00 08 00 00 00 00 40 47 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA00127] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 01 6c 69 62 53 63 65 47 6e 6d 44 72 69 76 65 72 
+[CUSA00127] HOOK-DIAG query raw +48: 2e 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA00127] HOOK-DIAG target bytes: 55 48 89 e5 44 8b 55 10 44 8b 5d 18 44 89 c8 4d 89 c1 49 89 c8 48 89 d1 48 89 f2 89 fe ff 75 20 
+[CUSA00127] live hook 2: rc=0 installed=1 stolen=14
+[CUSA00127] HOOK-DIAG index=2 stage=complete rc=0 stolen=14 trampoline=28
+[CUSA00127] HOOK-DIAG region=800450000-800454000 prot=5
+[CUSA00127] HOOK-DIAG query=800450000 length=16384 committed=0 flags=1 type=0
+[CUSA00127] HOOK-DIAG query raw +0: 00 00 45 00 08 00 00 00 00 40 45 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA00127] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 01 6c 69 62 53 63 65 56 69 64 65 6f 4f 75 74 2e 
+[CUSA00127] HOOK-DIAG query raw +48: 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA00127] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 54 53 49 89 ce 41 89 d7 41 89 f4 e8 47 ed ff ff 48 85 c0 74 52 48 89 
+[CUSA00127] live hook 3: rc=0 installed=1 stolen=17
+[CUSA00127] HOOK-DIAG index=3 stage=complete rc=0 stolen=17 trampoline=31
+[CUSA00127] HOOK-DIAG region=800468000-80046c000 prot=5
+[CUSA00127] HOOK-DIAG query=800468000 length=16384 committed=0 flags=1 type=0
+[CUSA00127] HOOK-DIAG query raw +0: 00 80 46 00 08 00 00 00 00 c0 46 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA00127] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 01 6c 69 62 53 63 65 47 6e 6d 44 72 69 76 65 72 
+[CUSA00127] HOOK-DIAG query raw +48: 2e 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA00127] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 55 41 54 53 48 83 ec 28 48 8b 1d f8 ab 00 00 49 89 cf 4d 89 cc 48 89 
+[CUSA00127] load notices done
+[CUSA00127] threads started: config rc 0, sampler rc 0, report rc 0, state rc 0 (0 = ok)
+[CUSA00127] progress thread rc 0 (0 = ok)
+[CUSA00127] plugin_load completed: hooks are in, waiting for the title's first frames
+[CUSA00127] T+1s register: buffers 2, format 0x80000000 (recognized)
+[CUSA00127] T+2s flips seen: gnm 101, videoout 0, workload 101
+[CUSA00127] T+3s sampler running: 81 passes, format 0x80000000, guard rejects 0
+[CUSA00127] notice sent: Ambilight: CUSA00127 is being captured (format 0x80000000).
+[CUSA00127] T+10s summary: register 1, flips gnm 581 / videoout 0 / workload 581, loop_passes 264, buffers 2, format 0x80000000 (recognized), guard_rejects 0, backgrounded no
+[CUSA00127] T+30s summary: register 1, flips gnm 1781 / videoout 0 / workload 1781, loop_passes 781, buffers 2, format 0x80000000 (recognized), guard_rejects 0, backgrounded no
+[CUSA00127] T+60s summary: register 1, flips gnm 3581 / videoout 0 / workload 3581, loop_passes 1556, buffers 2, format 0x80000000 (recognized), guard_rejects 0, backgrounded no
+[CUSA01015] ---- plugin_load entered: plugin 4.0.3 build 8e50f8b, proc_info ok (pid 202, title ID 'CUSA01015', app version '')
+[CUSA01015] config loaded: report_file 1, notifications on, wled_host set, parse_failed 0, default_created 0, bad_values 0
+[CUSA01015] notice sent: Ambilight: plugin started in CUSA01015 (v4.0.3). Checking the video hooks next.
+[CUSA01015] zone geometry built
+[CUSA01015] snapshot (before our loads): handle 55 name libSceVideoOut.sprx
+[CUSA01015] snapshot (before our loads): handle 56 name libSceGnmDriver.sprx
+[CUSA01015] snapshot (before our loads): 30 modules, highest handle 136; loaded by the title: VideoOut 55, GnmDriver 56, GnmDriverForNeoMode 0 (0 = not loaded)
+[CUSA01015] libSceVideoOut: load rc 0, handle 55; libSceGnmDriver: load rc 0, handle 56
+[CUSA01015] required symbols: sceVideoOutRegisterBuffers found, sceGnmSubmitAndFlipCommandBuffers found
+[CUSA01015] optional symbols: sceVideoOutSubmitFlip found, sceGnmSubmitAndFlipCommandBuffersForWorkload found
+[CUSA01015] other symbols: SystemServiceGetStatus found, kernel VirtualQuery found, MapDirectMemory2 found, MapDirectMemory found, Munmap found, Mprotect found, IsNeoMode found
+[CUSA01015] console: sceKernelIsNeoMode = 0 (1 PS4 Pro, 0 base PS4, -1 unknown)
+[CUSA01015] first byte at hook targets (0xE9 = forwarding stub, refused): RegisterBuffers 0x55, GnmSubmitAndFlip 0x55, SubmitFlip 0x55, GnmWorkload 0x55
+[CUSA01015] NexHEN live hooks enabled by default
+[CUSA01015] live hook 0: rc=0 installed=1 stolen=14
+[CUSA01015] HOOK-DIAG index=0 stage=complete rc=0 stolen=14 trampoline=28
+[CUSA01015] HOOK-DIAG region=800448000-800460000 prot=5
+[CUSA01015] HOOK-DIAG query=800450000 length=16384 committed=1 flags=11 type=0
+[CUSA01015] HOOK-DIAG query raw +0: 00 80 44 00 08 00 00 00 00 00 46 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA01015] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 56 69 64 65 6f 4f 75 74 2e 
+[CUSA01015] HOOK-DIAG query raw +48: 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA01015] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 55 41 54 53 50 48 85 d2 b8 02 00 29 80 0f 84 a0 00 00 00 4d 89 c6 4d 
+[CUSA01015] live hook 1: rc=0 installed=1 stolen=15
+[CUSA01015] HOOK-DIAG index=1 stage=complete rc=0 stolen=15 trampoline=29
+[CUSA01015] HOOK-DIAG region=800468000-800474000 prot=5
+[CUSA01015] HOOK-DIAG query=800468000 length=16384 committed=1 flags=11 type=0
+[CUSA01015] HOOK-DIAG query raw +0: 00 80 46 00 08 00 00 00 00 40 47 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA01015] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 47 6e 6d 44 72 69 76 65 72 
+[CUSA01015] HOOK-DIAG query raw +48: 2e 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA01015] HOOK-DIAG target bytes: 55 48 89 e5 44 8b 55 10 44 8b 5d 18 44 89 c8 4d 89 c1 49 89 c8 48 89 d1 48 89 f2 89 fe ff 75 20 
+[CUSA01015] live hook 2: rc=0 installed=1 stolen=14
+[CUSA01015] HOOK-DIAG index=2 stage=complete rc=0 stolen=14 trampoline=28
+[CUSA01015] HOOK-DIAG region=800450000-800454000 prot=5
+[CUSA01015] HOOK-DIAG query=800450000 length=16384 committed=1 flags=11 type=0
+[CUSA01015] HOOK-DIAG query raw +0: 00 00 45 00 08 00 00 00 00 40 45 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA01015] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 56 69 64 65 6f 4f 75 74 2e 
+[CUSA01015] HOOK-DIAG query raw +48: 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA01015] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 54 53 49 89 ce 41 89 d7 41 89 f4 e8 47 ed ff ff 48 85 c0 74 52 48 89 
+[CUSA01015] live hook 3: rc=0 installed=1 stolen=17
+[CUSA01015] HOOK-DIAG index=3 stage=complete rc=0 stolen=17 trampoline=31
+[CUSA01015] HOOK-DIAG region=800468000-80046c000 prot=5
+[CUSA01015] HOOK-DIAG query=800468000 length=16384 committed=1 flags=11 type=0
+[CUSA01015] HOOK-DIAG query raw +0: 00 80 46 00 08 00 00 00 00 c0 46 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA01015] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 47 6e 6d 44 72 69 76 65 72 
+[CUSA01015] HOOK-DIAG query raw +48: 2e 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA01015] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 55 41 54 53 48 83 ec 28 48 8b 1d f8 ab 00 00 49 89 cf 4d 89 cc 48 89 
+[CUSA01015] load notices done
+[CUSA01015] threads started: config rc 0, sampler rc 0, report rc 0, state rc 0 (0 = ok)
+[CUSA01015] progress thread rc 0 (0 = ok)
+[CUSA01015] plugin_load completed: hooks are in, waiting for the title's first frames
+[CUSA01015] T+2s register: buffers 2, format 0x88740000 (recognized)
+[CUSA01015] T+3s flips seen: gnm 84, videoout 0, workload 84
+[CUSA01015] T+4s sampler running: 112 passes, format 0x88740000, guard rejects 0
+[CUSA01015] notice sent: Ambilight: CUSA01015 is being captured (format 0x88740000).
+[CUSA01015] T+10s summary: register 2, flips gnm 504 / videoout 0 / workload 504, loop_passes 270, buffers 2, format 0x88740000 (recognized), guard_rejects 0, backgrounded no
+[CUSA11993] ---- plugin_load entered: plugin 4.0.3 build 8e50f8b, proc_info ok (pid 218, title ID 'CUSA11993', app version '')
+[CUSA11993] config loaded: report_file 1, notifications on, wled_host set, parse_failed 0, default_created 0, bad_values 0
+[CUSA11993] notice sent: Ambilight: plugin started in CUSA11993 (v4.0.3). Checking the video hooks next.
+[CUSA11993] zone geometry built
+[CUSA11993] snapshot (before our loads): handle 51 name libSceVideoOut.sprx
+[CUSA11993] snapshot (before our loads): handle 52 name libSceGnmDriver.sprx
+[CUSA11993] snapshot (before our loads): 30 modules, highest handle 132; loaded by the title: VideoOut 51, GnmDriver 52, GnmDriverForNeoMode 0 (0 = not loaded)
+[CUSA11993] libSceVideoOut: load rc 0, handle 51; libSceGnmDriver: load rc 0, handle 52
+[CUSA11993] required symbols: sceVideoOutRegisterBuffers found, sceGnmSubmitAndFlipCommandBuffers found
+[CUSA11993] optional symbols: sceVideoOutSubmitFlip found, sceGnmSubmitAndFlipCommandBuffersForWorkload found
+[CUSA11993] other symbols: SystemServiceGetStatus found, kernel VirtualQuery found, MapDirectMemory2 found, MapDirectMemory found, Munmap found, Mprotect found, IsNeoMode found
+[CUSA11993] console: sceKernelIsNeoMode = 0 (1 PS4 Pro, 0 base PS4, -1 unknown)
+[CUSA11993] first byte at hook targets (0xE9 = forwarding stub, refused): RegisterBuffers 0x55, GnmSubmitAndFlip 0x55, SubmitFlip 0x55, GnmWorkload 0x55
+[CUSA11993] NexHEN live hooks enabled by default
+[CUSA11993] live hook 0: rc=0 installed=1 stolen=14
+[CUSA11993] HOOK-DIAG index=0 stage=complete rc=0 stolen=14 trampoline=28
+[CUSA11993] HOOK-DIAG region=800448000-800460000 prot=5
+[CUSA11993] HOOK-DIAG query=800450000 length=16384 committed=1 flags=11 type=0
+[CUSA11993] HOOK-DIAG query raw +0: 00 80 44 00 08 00 00 00 00 00 46 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA11993] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 56 69 64 65 6f 4f 75 74 2e 
+[CUSA11993] HOOK-DIAG query raw +48: 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA11993] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 55 41 54 53 50 48 85 d2 b8 02 00 29 80 0f 84 a0 00 00 00 4d 89 c6 4d 
+[CUSA11993] live hook 1: rc=0 installed=1 stolen=15
+[CUSA11993] HOOK-DIAG index=1 stage=complete rc=0 stolen=15 trampoline=29
+[CUSA11993] HOOK-DIAG region=800468000-800474000 prot=5
+[CUSA11993] HOOK-DIAG query=800468000 length=16384 committed=1 flags=11 type=0
+[CUSA11993] HOOK-DIAG query raw +0: 00 80 46 00 08 00 00 00 00 40 47 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA11993] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 47 6e 6d 44 72 69 76 65 72 
+[CUSA11993] HOOK-DIAG query raw +48: 2e 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA11993] HOOK-DIAG target bytes: 55 48 89 e5 44 8b 55 10 44 8b 5d 18 44 89 c8 4d 89 c1 49 89 c8 48 89 d1 48 89 f2 89 fe ff 75 20 
+[CUSA11993] live hook 2: rc=0 installed=1 stolen=14
+[CUSA11993] HOOK-DIAG index=2 stage=complete rc=0 stolen=14 trampoline=28
+[CUSA11993] HOOK-DIAG region=800450000-800454000 prot=5
+[CUSA11993] HOOK-DIAG query=800450000 length=16384 committed=1 flags=11 type=0
+[CUSA11993] HOOK-DIAG query raw +0: 00 00 45 00 08 00 00 00 00 40 45 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA11993] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 56 69 64 65 6f 4f 75 74 2e 
+[CUSA11993] HOOK-DIAG query raw +48: 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA11993] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 54 53 49 89 ce 41 89 d7 41 89 f4 e8 47 ed ff ff 48 85 c0 74 52 48 89 
+[CUSA11993] live hook 3: rc=0 installed=1 stolen=17
+[CUSA11993] HOOK-DIAG index=3 stage=complete rc=0 stolen=17 trampoline=31
+[CUSA11993] HOOK-DIAG region=800468000-80046c000 prot=5
+[CUSA11993] HOOK-DIAG query=800468000 length=16384 committed=1 flags=11 type=0
+[CUSA11993] HOOK-DIAG query raw +0: 00 80 46 00 08 00 00 00 00 c0 46 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA11993] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 47 6e 6d 44 72 69 76 65 72 
+[CUSA11993] HOOK-DIAG query raw +48: 2e 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[CUSA11993] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 55 41 54 53 48 83 ec 28 48 8b 1d f8 ab 00 00 49 89 cf 4d 89 cc 48 89 
+[CUSA11993] load notices done
+[CUSA11993] threads started: config rc 0, sampler rc 0, report rc 0, state rc 0 (0 = ok)
+[CUSA11993] progress thread rc 0 (0 = ok)
+[CUSA11993] plugin_load completed: hooks are in, waiting for the title's first frames
+[CUSA11993] T+1s register: buffers 2, format 0x88000000 (recognized)
+[CUSA11993] T+2s sampler running: 61 passes, format 0x88000000, guard rejects 0
+[CUSA11993] notice sent: Ambilight: CUSA11993 is being captured (format 0x88000000).
+[CUSA11993] T+4s flips seen: gnm 6, videoout 0, workload 6
+[CUSA11993] T+10s summary: register 1, flips gnm 186 / videoout 0 / workload 186, loop_passes 287, buffers 2, format 0x88000000 (recognized), guard_rejects 0, backgrounded no

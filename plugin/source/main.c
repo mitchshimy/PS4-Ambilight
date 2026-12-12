@@ -1,3 +1,4 @@
+#include "update_notice.h"
 // ps4_ambient_light: the real per-frame pipeline.
 // More: docs/code-comments.md (plugin/source/main.c:1)
 
@@ -65,11 +66,11 @@ static void lifecycle_trace(const char *fmt, ...)
 }
 
 int g_ambient_stop_workers;
-static OrbisPthread worker_threads[5];
+static OrbisPthread worker_threads[6];
 static unsigned worker_mask;
 static bool relay_started;
 typedef struct { unsigned index; void *(*fn)(void *); } WorkerTrace;
-static WorkerTrace worker_trace[5];
+static WorkerTrace worker_trace[6];
 static void *traced_worker(void *arg)
 {
     WorkerTrace *w = arg;
@@ -82,7 +83,15 @@ static int start_worker(unsigned i, void *(*fn)(void *), const char *name)
 {
     worker_trace[i] = (WorkerTrace){i, fn};
     lifecycle_trace("WORKER_CREATE_BEGIN index=%u", i);
-    int rc = scePthreadCreate(&worker_threads[i], NULL, traced_worker, &worker_trace[i], name);
+    OrbisPthreadAttr attr;
+    int rc;
+    if (i == 5) {
+        rc = scePthreadAttrInit(&attr);
+        if (rc) return rc;
+        rc = scePthreadAttrSetstacksize(&attr, 256 * 1024);
+        if (!rc) rc = scePthreadCreate(&worker_threads[i], &attr, traced_worker, &worker_trace[i], name);
+        scePthreadAttrDestroy(&attr);
+    } else rc = scePthreadCreate(&worker_threads[i], NULL, traced_worker, &worker_trace[i], name);
     lifecycle_trace("WORKER_CREATE_END index=%u rc=%d", i, rc);
     if (!rc) worker_mask |= 1u << i;
     return rc;
@@ -91,7 +100,7 @@ static int stop_workers(void)
 {
     lifecycle_trace("WORKERS_STOP_REQUESTED mask=%x", worker_mask);
     __atomic_store_n(&g_ambient_stop_workers, 1, __ATOMIC_RELEASE);
-    for (unsigned i = 0; i < 5; ++i) {
+    for (unsigned i = 0; i < 6; ++i) {
         if (!(worker_mask & (1u << i))) continue;
         lifecycle_trace("WORKER_JOIN_BEGIN index=%u", i);
         int rc = scePthreadJoin(worker_threads[i], NULL);
@@ -128,6 +137,18 @@ static int install_one(unsigned i, void *target, void *replacement) {
     int rc = ambient_hook_install(hooks[i], &hook_ops, target, AMBIENT_HOOK_MAX_STOLEN, replacement);
     lifecycle_trace("HOOK_INSTALL_END index=%u rc=%d installed=%d", i, rc, hooks[i]->installed);
     load_trace_note("live hook %u: rc=%d installed=%d stolen=%u", i, rc, hooks[i]->installed, (unsigned)hooks[i]->plan.stolen_len);
+    AmbientHookDiagnostic *d = &ambient_hook_diagnostic;
+    load_trace_note("HOOK-DIAG index=%u stage=%s rc=%d stolen=%u trampoline=%u", i, d->stage, d->rc, (unsigned)d->stolen, (unsigned)d->trampoline_len);
+    load_trace_note("HOOK-DIAG region=%llx-%llx prot=%x", (unsigned long long)d->region_start, (unsigned long long)d->region_end, d->protection);
+    load_trace_note("HOOK-DIAG query=%llx length=%u committed=%u flags=%x type=%x", (unsigned long long)d->query_address, (unsigned)d->query_length, d->committed, d->flags, d->memory_type);
+    for (unsigned k=0;k<72;k+=24) {
+        char raw[73]={0};
+        for(unsigned j=0;j<24;j++) snprintf(raw+j*3,4,"%02x ",d->query_raw[k+j]);
+        load_trace_note("HOOK-DIAG query raw +%u: %s",k,raw);
+    }
+    char hex[97]={0};
+    for(size_t j=0;j<d->byte_count;j++) snprintf(hex+j*3,4,"%02x ",d->bytes[j]);
+    load_trace_note("HOOK-DIAG target bytes: %s",hex);
     return rc;
 }
 
@@ -165,6 +186,8 @@ static __attribute__((noinline, used)) int32_t plugin_load_impl(int32_t argc, co
                     (unsigned)g_configDefaultCreated, (unsigned)g_configBadCount);
     load_trace_notice("Ambilight: plugin started in %s (v%s). Checking the video hooks next.",
                       g_titleId[0] != '\0' ? g_titleId : "this title", AMBIENT_VERSION_STRING);
+    __atomic_store_n(&g_ambient_stop_workers, 0, __ATOMIC_RELEASE);
+    start_worker(5, ambient_game_update_worker, "ambient_update");
     buildZoneGeometry();   // fill g_zoneX/g_zoneY (now config-driven counts/corner/direction/offset/margins)
     load_trace_note("zone geometry built");
 
@@ -308,6 +331,7 @@ static __attribute__((noinline, used)) int32_t plugin_load_impl(int32_t argc, co
         /* Do not free a published trampoline: another thread may be using it.
          * Leave any installed hook forwarding until process exit. */
         load_trace_note("STOP: required hook failed; exit title, do not hot unload");
+        ambient_notice_hook_failed("required video hook failed; see load log");
         return 0;
     }
     install_one(2, (void *)sceVideoOutSubmitFlipPtr, (void *)sceVideoOutSubmitFlipPtr_hook);

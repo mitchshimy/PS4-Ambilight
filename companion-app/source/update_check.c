@@ -176,7 +176,7 @@ void start_background_update_check(void)
     if (g_state.install == UI_INSTALL_OK) want |= 1 << ASSET_PLUGIN;
     if (g_cfg.shellEnabled) {
         if (g_assetPresent[ASSET_SHELL_PRX]) want |= 1 << ASSET_SHELL_PRX;
-        if (g_assetPresent[ASSET_PAYLOAD])   want |= 1 << ASSET_PAYLOAD;
+        if (active_hen != HEN_PS4HEN && g_assetPresent[ASSET_PAYLOAD])   want |= 1 << ASSET_PAYLOAD;
     }
     // The app's own version is asked about once per run whatever else is installed: someone with no plugin yet,
     // or with the plugin off, still needs to hear that a newer app exists. A failed attempt is retried next time.

@@ -44,7 +44,7 @@ void shell_diag(const char *fmt, ...) __attribute__((format(printf,1,2)));
 
 // [v20] the sister plugin's claim file. Format and contract: PS4-Ambilight v3.9.2+ (v3.9.3 writes fg=1 sooner),
 // docs/development/shell-feed-coordination.md. This probe only reads it.
-#define STATE_PATH        AMBILIGHT_DATA_DIR "/ps4_ambient_state"
+#define STATE_PATH        AMB_CLAIM
 #define STATE_RECORD_LEN  35
 #define STATE_POLL_MS     100  // poll the explicit foreground bit at 10 Hz
 #define REPORT_PERIOD   5

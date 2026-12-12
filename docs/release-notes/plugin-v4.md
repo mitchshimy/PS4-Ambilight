@@ -2,6 +2,10 @@
 
 Full release notes, moved out of the [changelog](../../CHANGELOG.md), which now keeps one line per change.
 
+### v4.0.3 — Netflix compatibility
+
+- Restore Netflix capture by refining executable library memory validation, without a title-specific bypass. Base PS4 tests passed on NexHEN, GoldHEN and ps4HEN; PS4 Pro pending. See the [full investigation and evidence](../debugging/netflix-hook-memory-validation.md).
+
 ### v4.0.2
 - **PS4 Pro: the Neo-driver hook is on by default.** It used to run only with `[compat] report_file=1`. The fallback in `plugin_load_impl` (load `libSceGnmDriverForNeoMode.sprx` when `libSceVideoOut` is loaded and `libSceGnmDriver` is not) now checks `[compat] neo_driver` (default 1) instead of `report_file`. `neo_driver=0` turns it off. Nothing in the sampling path reads report-only state, so the strip is driven the same as before. Titles that load the normal driver, and all base PS4s, never reach it.
   Confirmed on one Pro (FW 11.02, GoldHEN 2.4b18.12): Red Dead Redemption, Devil May Cry 5, NFS Hot Pursuit Remastered, YouTube, Netflix.

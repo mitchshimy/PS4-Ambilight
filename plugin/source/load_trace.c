@@ -39,6 +39,8 @@ static void lt_flush_locked(void)
     const char *p = ltb_pending(&s_buf, &n);
     if (n == 0) return;
 
+    sceKernelMkdir(AMB_REPORTS, 0777);
+    sceKernelMkdir(AMB_DEBUG, 0777);
     if (s_trunc < 0) {                            // first write of this launch: is the file already big?
         s_trunc = 0;
         int32_t rfd = sceKernelOpen(LOADTRACE_PATH, 0 /* O_RDONLY */, 0);

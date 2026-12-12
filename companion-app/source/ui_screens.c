@@ -257,7 +257,7 @@ static int build_group_cards(MenuScreen screen, const AmbientConfig *cfg, int fo
                 UiField field;
                 memset(&field, 0, sizeof(field));
                 field.labelIcon = icon_for_key(item->key);
-                field.label = item->label;
+                field.label = active_hen == HEN_PS4HEN && !strcmp(item->key, "shell_autoload") ? "Autoload unavailable" : item->label;
                 field.labelColor = label_color_for_key(item->key);
                 field.focused = (focus == globalFocusIdx);
 
@@ -268,7 +268,7 @@ static int build_group_cards(MenuScreen screen, const AmbientConfig *cfg, int fo
 
                 if (item->type == FIELD_BOOL) {
                     field.kind = UI_FIELD_TOGGLE;
-                    field.toggleOn = settings_get_i32(cfg, item) != 0;
+                    field.toggleOn = !(active_hen == HEN_PS4HEN && !strcmp(item->key, "shell_autoload")) && settings_get_i32(cfg, item) != 0;
                 } else if (item->type == FIELD_ACTION) {
                     // Two actions: the Shell feed's "send the Ambilight payload now" button, and the preset reset (its...
                     // More: docs/code-comments.md (companion-app/source/ui_screens.c:298)
@@ -333,17 +333,14 @@ static int build_group_cards(MenuScreen screen, const AmbientConfig *cfg, int fo
 static void help_cards_init(UiCard out[HELP_CARD_COUNT])
 {
     out[0] = (UiCard){ COL_CYAN, ICON_DOWNLOAD, COL_CYAN, "Getting started",
-        "First, in GoldHEN's Plugin Settings, tick Enable Plugins Loader -- "
-        "with it off no plugin runs at all. If it is off, Home says so; GoldHEN "
-        "won't let you change it while this app is open, so close the app "
-        "first. Then "
-        "install ps4_ambient_light.prx from Home -- "
+        "Install ps4_ambient_light.prx from Home -- "
         "the button there reads Install, Update or Enable depending on "
         "what's already on the console. From there, Set up connects WLED "
         "and describes your physical strip, and Customization tunes how "
         "captured colours look. Test strip on Home sends live colours to "
         "your strip so you can check it before starting a game. Test strip "
-        "only appears once nothing on Home is waiting to be installed or updated.",
+        "only appears once nothing on Home is waiting to be installed or updated. "
+        "Update notices from the game plugin and Shell Feed appear even when routine notifications are off. Open PS4 Ambilight to install updates.",
         NULL, 0, -1, NULL, NULL };
 
     out[1] = (UiCard){ COL_AMBER, ICON_WIFI, COL_AMBER, "Set up your strip",
@@ -370,17 +367,12 @@ static void help_cards_init(UiCard out[HELP_CARD_COUNT])
         NULL, 0, -1, NULL, NULL };
 
     out[3] = (UiCard){ COL_CYAN, ICON_LOOP, COL_CYAN, "Shell feed (optional)",
-        "Lights the strip from the PS4's own Home screen, Settings and quick "
-        "menu while no game is doing it. Turn Shell feed on under Set up, then "
-        "press the button on Home: it installs the shell feed plugin and the "
-        "Ambilight payload, runs the Ambilight payload immediately, and later updates or repairs "
-        "them. Autoload at boot runs the Ambilight payload whenever GoldHEN or NexHEN starts; "
-        "without it, use Launch Ambilight payload in Set up to start it without rebooting -- "
-        "it sends the Ambilight payload straight to the active HEN's BinLoader (port 9090). "
-        "Autoload and Launch Ambilight payload both need the plugin, the shell feed and the "
-        "Ambilight payload installed first. Run on firmware 9.00, 11.02 and 12.52. "
-        "Firmware that is not in the payload's list is not supported; see "
-        "shell-feed/docs/support-matrix.md in the repo.",
+        active_hen == HEN_PS4HEN ?
+        "Captures Home, system menus and compatible homebrew. Enable Shell feed in Set up and complete any installation or repair from Home. Ambilight installs ps4_shell_feed.prx only. Send ps4-ambilight.bin yourself using an external payload sender, such as a computer. Repeat after reboot. "
+        "Use supported firmware; see shell-feed/docs/support-matrix.md in the repo." :
+        active_hen == HEN_NEXHEN ?
+        "Captures Home, system menus and compatible homebrew. Enable Shell feed in Set up, complete any installation or repair from Home, then select Start Shell feed. If BinLoader is disabled, Ambilight can enable it for you. Autoload at boot is optional. Use supported firmware; see shell-feed/docs/support-matrix.md in the repo." :
+        "Captures Home, system menus and compatible homebrew. Enable Shell feed in Set up, complete any installation or repair from Home, then select Start Shell feed if needed. If Ambilight notifies you that the Payload Server is disabled or unavailable, enable it under GoldHEN > Server Settings > Payload Server, return and retry. Autoload at boot is optional. Use supported firmware; see shell-feed/docs/support-matrix.md in the repo.",
         NULL, 0, -1, NULL, NULL };
 
     out[4] = (UiCard){ COL_CYAN, ICON_HELP, COL_CYAN, "Controls",
@@ -393,17 +385,14 @@ static void help_cards_init(UiCard out[HELP_CARD_COUNT])
         NULL, 0, -1, NULL, NULL };
 
     out[5] = (UiCard){ COL_WARN, ICON_WARNING, COL_WARN, "Troubleshooting",
-        "Nothing runs in any game: if Home says the plugin loader is off, "
-        "close this app and tick Enable Plugins Loader under GoldHEN's "
-        "Plugin Settings (GoldHEN won't change it while an app is open). "
-        "Strip stays dark: re-check the WLED host/port on Set up, and "
-        "that WLED's realtime UDP listener is actually reachable on your "
-        "network. Colours land on the wrong LEDs: revisit start corner, "
-        "direction and colour order together -- getting one wrong usually "
-        "looks like the others are wrong too. Light stuck on after "
-        "quitting a game: update the plugin from Home, older builds had a "
-        "bug here. Strip flickers between two sources: turn Shell feed on "
-        "(or save it off) so this app and the shell feed stop both sending.",
+        active_hen == HEN_GOLDHEN ?
+        "If Home says the plugin loader is off, close this app and enable it under GoldHEN Plugin Settings. "
+        "Strip stays dark: check WLED host/port and network. Wrong colours: check start corner, direction and colour order. Update the plugin if lights stay on after quitting. " :
+        active_hen == HEN_NEXHEN ?
+        "Check plugin installation on Home and plugin rules in NexHEN Toolbox. Non-CUSA homebrew may not receive the game plugin. "
+        "Strip stays dark: check WLED host/port and network. Wrong colours: check start corner, direction and colour order. Update the plugin if lights stay on after quitting. " :
+        "Check plugin installation on Home and ps4HEN plugin configuration. For Shell feed, send the payload externally. "
+        "Strip stays dark: check WLED host/port and network. Wrong colours: check start corner, direction and colour order. Update the plugin if lights stay on after quitting.",
         NULL, 0, -1, NULL, NULL };
 }
 
@@ -902,7 +891,7 @@ static void shell_banner_text(const UiState *st, const AmbientConfig *cfg, UiCol
         case SHELL_NOT_INSTALLED:
             *accent = COL_TEXT_BODY;
             *title = "Shell feed not installed";
-            snprintf(desc, dn, "Needs the Ambilight payload and ps4_shell_feed.prx. Press the button to install both.");
+            snprintf(desc, dn, active_hen == HEN_PS4HEN ? "Needs ps4_shell_feed.prx. Press the button to install it." : "Needs the Ambilight payload and ps4_shell_feed.prx. Press the button to install both.");
             break;
         case SHELL_INCOMPLETE:
             *accent = COL_WARN;
@@ -926,10 +915,10 @@ static void shell_banner_text(const UiState *st, const AmbientConfig *cfg, UiCol
                          : "Ambilight payload is running. Launch it again after a reboot if needed.");
             } else if (st->shellFeedStarting) {
                 *title = "Shell feed starting";
-                snprintf(desc, dn, "Waiting for BinLoader and Shell feed to become ready.");
+                snprintf(desc, dn, "Waiting for Shell feed to become ready.");
             } else {
                 *title = "Shell feed installed";
-                snprintf(desc, dn, cfg->shellAutoload
+                snprintf(desc, dn, active_hen == HEN_PS4HEN ? "PRX installed. Send the Ambilight payload externally." : cfg->shellAutoload
                          ? "Ambilight payload and ps4_shell_feed.prx are in place. Autoload at boot is on."
                          : "Ambilight payload and ps4_shell_feed.prx are in place. Start Shell feed below.");
             }
@@ -953,7 +942,7 @@ static void home_cta_label(const UiState *st, const HomePlan *plan, char *label,
         case CTA_UPDATE_ALL:     snprintf(label, n, "Update all (%d)", plan->pending);  *icon = ICON_REFRESH;  return;
         default: break;
     }
-    if (!st->testRunning && st->shell.state == SHELL_OK && !st->shellFeedRunning) {
+    if (active_hen != HEN_PS4HEN && !st->testRunning && st->shell.state == SHELL_OK && !st->shellFeedRunning) {
         snprintf(label, n, "%s", shell_start_label()); *icon = ICON_ACTIVITY; return;
     }
     if (st->testRunning) { snprintf(label, n, "Stop test");  *icon = ICON_STOP;     *fill = COL_CYAN; }

@@ -294,6 +294,10 @@ jobs:
           mkdir -p appver
           echo "$APP_VERSION" > appver/ps4-ambilight-app.version
           cat appver/ps4-ambilight-app.version
+          sed -n 's/^#define AMBIENT_VERSION_STRING "\([0-9.]*\)".*/\1/p' plugin/include/ambient_internal.h > appver/ps4_ambient_light.version
+          sed -n 's/^#define SHELL_VERSION "\([0-9.]*\)".*/\1/p' common/shell_version.h > appver/ps4_shell_feed.version
+          test -s appver/ps4_ambient_light.version
+          test -s appver/ps4_shell_feed.version
 
       # A tag like v3.9.4-rc1 passes the build_prx version check (see its comment) but must never become the...
       # More: docs/code-comments.md (.github/workflows/CI.yml:328)
@@ -318,5 +322,7 @@ jobs:
             payloads/ps4-ambilight.bin
             payloads/ps4-ambilight.bin.sha256
             appver/ps4-ambilight-app.version
+            appver/ps4_ambient_light.version
+            appver/ps4_shell_feed.version
             pkg/ps4-ambilight-app.pkg
             pkg/ps4-ambilight-app.pkg.sha256

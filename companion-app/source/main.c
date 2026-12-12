@@ -10,6 +10,9 @@
 #include <unistd.h>
 #include <math.h>
 #include <wchar.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <fcntl.h>
 
 #include <SDL2/SDL.h>
 
@@ -402,7 +405,7 @@ static float setupReturnScroll;
 
 static bool setup_shell_redirect(void)
 {
-    if (g_state.screen != UI_SCREEN_SETUP || active_hen == HEN_PS4HEN || !g_cfg.shellEnabled) return false;
+    if (g_state.screen != UI_SCREEN_SETUP || !g_cfg.shellEnabled) return false;
     rescan_shell_files();
     sync_shell_summary();
     if (home_plan(g_state.install, g_state.shell, g_state.loader).cta == CTA_TEST_STRIP &&
@@ -757,7 +760,7 @@ static void nudge_field(const MenuItem *item, int dir)
         return;
     }
 
-    if (active_hen == HEN_PS4HEN && (!strcmp(item->section,"shell") || !strcmp(item->key,"shell_autoload"))) { autoload_hint("Shell feed unavailable on ps4HEN."); return; }
+    if (active_hen == HEN_PS4HEN && !strcmp(item->key,"shell_autoload")) { autoload_hint("Autoload is unavailable on ps4HEN; send the payload externally."); return; }
     if (item->type == FIELD_ACTION) return; // buttons are pressed (cross), not nudged
 
     if (!strcmp(item->key, "shell_run_now")) {
@@ -811,7 +814,7 @@ static void nudge_field(const MenuItem *item, int dir)
         on_shell_enabled_changed();
         if (g_cfg.shellEnabled) {
             if (setup_shell_redirect()) return;
-            autoload_hint("Shell feed enabled. Start it from Home or Set up.");
+            autoload_hint(active_hen == HEN_PS4HEN ? "Shell feed enabled. Send the payload externally." : "Shell feed enabled. Start it from Home or Set up.");
         }
         else autoload_hint("Shell feed disabled. The loaded PRX will enter standby.");
         return;
@@ -863,7 +866,7 @@ static void handle_settings_input(bool up, bool down, bool left, bool right,
                 if (!strcmp(item->key, "shell_run_now")) {
                     // "Launch Ambilight payload" in the Shell feed card.
                     // More: docs/code-comments.md (companion-app/source/main.c:784)
-                    if (active_hen == HEN_PS4HEN) { autoload_hint("Shell feed unavailable on ps4HEN."); return; }
+
                     if (!g_cfg.shellEnabled) {
                         g_cfg.shellEnabled = 1;
                         if (!save_config()) {
@@ -992,12 +995,107 @@ static void poll_app_update_dialog(void)
     updateDialogOpen = true;
 }
 
+/* Preserve historical reports on collisions. Exclusive creation prevents
+ * overwriting a report; verify copied bytes before removing the source. */
+static void move_report(const char *src, const char *dst)
+{
+    struct stat st, current;
+    if (lstat(src, &st) || !S_ISREG(st.st_mode)) return;
+    if (link(src, dst) == 0) { sceKernelUnlink(src); return; }
+    int in = open(src, O_RDONLY | O_NOFOLLOW);
+    if (in < 0) return;
+    int out = open(dst, O_RDWR | O_CREAT | O_EXCL, 0666);
+    if (out < 0) { close(in); return; }
+    char buf[4096], check[4096];
+    ssize_t n; bool ok = true;
+    while ((n = read(in, buf, sizeof(buf))) > 0) {
+        ssize_t off = 0;
+        while (off < n) {
+            ssize_t w = write(out, buf + off, n - off);
+            if (w <= 0) { ok = false; break; }
+            off += w;
+        }
+        if (!ok) break;
+    }
+    if (n < 0 || fsync(out) || lseek(in, 0, SEEK_SET) < 0 || lseek(out, 0, SEEK_SET) < 0) ok = false;
+    while (ok && (n = read(in, buf, sizeof(buf))) > 0) {
+        ssize_t off = 0;
+        while (off < n) {
+            ssize_t r = read(out, check + off, n - off);
+            if (r <= 0) { ok = false; break; }
+            off += r;
+        }
+        if (ok && memcmp(buf, check, n)) ok = false;
+    }
+    if (n < 0 || read(out, check, 1) != 0) ok = false;
+    if (fstat(in, &current) || current.st_size != st.st_size || current.st_mtime != st.st_mtime) ok = false;
+    if (close(out)) ok = false;
+    close(in);
+    if (ok && !lstat(src, &current) && current.st_ino == st.st_ino && current.st_size == st.st_size && current.st_mtime == st.st_mtime) sceKernelUnlink(src);
+    /* On failure preserve the source. Keep the exclusive copy as evidence;
+     * never delete a destination that another component may now be using. */
+}
+
+static void migrate_reports(void)
+{
+    DIR *dir = opendir(AMB_ROOT);
+    if (!dir) return;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        const char *name = entry->d_name, *dest = NULL;
+        size_t n = strlen(name);
+        if (!strcmp(name, "ps4_ambient_loadlog.txt") || !strcmp(name, "ps4_ambient_earlylog.txt") ||
+            !strcmp(name, "update-game.log") || !strcmp(name, "update-shell.log") ||
+            !strcmp(name, "ps4_shell_feed_phase13.log")) dest = AMB_DEBUG;
+        else if (!strcmp(name, "hen_detection.txt") || !strcmp(name, "inject_result.txt") ||
+                 !strcmp(name, "load_results.txt")) dest = AMB_DIAGNOSTICS;
+        else if (!strncmp(name, "ps4_ambient_report_", sizeof("ps4_ambient_report_")-1) && n > 23 && !strcmp(name+n-4, ".txt")) dest = AMB_REPORTS;
+        else if ((!strncmp(name, "ps4_ambient_capture_", sizeof("ps4_ambient_capture_")-1) || !strncmp(name, "shell_probe_v17_", sizeof("shell_probe_v17_")-1)) &&
+                 n > 4 && (!strcmp(name+n-4, ".bin") || !strcmp(name+n-4, ".raw"))) dest = AMB_CAPTURES;
+        if (!dest) continue;
+        char src[512], dst[512];
+        if (snprintf(src,sizeof(src),"%s/%s",AMB_ROOT,name) >= sizeof(src) ||
+            snprintf(dst,sizeof(dst),"%s/%s",dest,name) >= sizeof(dst)) continue;
+        APP_MKDIR(AMB_REPORTS);
+        APP_MKDIR(dest);
+        move_report(src,dst);
+    }
+    closedir(dir);
+    /* Older Shell Feed diagnostics were outside the Ambilight root. */
+    struct stat old_shell;
+    if (!lstat("/data/ps4_shell_feed_phase13.log", &old_shell) && S_ISREG(old_shell.st_mode)) {
+        APP_MKDIR(AMB_REPORTS);
+        APP_MKDIR(AMB_DEBUG);
+        move_report("/data/ps4_shell_feed_phase13.log", AMB_DEBUG "/ps4_shell_feed_phase13.log");
+    }
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
 
     // Everything of ours lives in one folder; make it before the first read or write of any file in it.
     APP_MKDIR(APP_DATA_DIR);
+    migrate_reports();
+    static const char installedVersion[] = APP_VERSION "\n";
+    APP_MKDIR(AMB_STATE);
+    /* Seed missing organized state from the old files without removing them. */
+    static const char *const legacyState[] = {
+        "update-game.time", "update-game-attempt.time", "update-shell.time",
+        "update-shell-attempt.time"
+    };
+    for (size_t i = 0; i < sizeof(legacyState)/sizeof(legacyState[0]); ++i) {
+        char src[160], dst[160];
+        snprintf(src,sizeof(src),"%s/%s",AMB_ROOT,legacyState[i]);
+        snprintf(dst,sizeof(dst),"%s/%s",AMB_STATE,legacyState[i]);
+        link(src,dst); /* never replaces an existing file */
+    }
+    /* Keep the old reader working during mixed-version upgrades. */
+    write_file_atomic(AMB_APP_VERSION_LEGACY, installedVersion, sizeof(installedVersion)-1);
+    if (!write_file_atomic(AMB_APP_VERSION,
+                           installedVersion, sizeof(installedVersion)-1))
+        printf("[main] could not publish installed app version\n");
+
 
     if (!settings_load(&g_cfg, AMBIENT_CONFIG_PATH)) {
         settings_set_defaults(&g_cfg);
@@ -1247,7 +1345,7 @@ int main(void)
                 // The claim goes over the loopback lease when the payload listens (lease_app_tick); the claim file is the fallback, kept at fg=0 otherwise.
                 bool driving = (g_cfg.shellEnabled || g_shellEnabledOnDisk) && !g_appBackgrounded &&
                                (screenHasLedFrame || g_state.testRunning);
-                if (active_hen != HEN_PS4HEN) {
+                {
                     bool leased = lease_app_tick(nowMs, driving);
                     claim_tick(&g_claim, nowMs, driving && !leased, claim_write_cb, NULL);
                 }

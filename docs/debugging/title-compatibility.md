@@ -15,8 +15,12 @@ just the titles that taught something. Anything not here hasn't been captured, s
 | HITMAN 3 | Reports `0x80002200`. That ID is A8B8G8R8 with HDR off and PQ data with HDR on, and it never re-registers. The smoothness detector took 43 to 53 s from boot to decide. Since v3.6 the alpha byte decides on the first frame with data (4.4 to 4.8 s in captures, the game's own loading time). Fades to and from black in SDR write partial alpha bytes, which the vote holds on. HDR changes only apply after a restart. | [hdr2200-alpha-detection](hdr2200-alpha-detection.md), [hdr-pixel-format](hdr-pixel-format.md) |
 | Red Dead Redemption 2 | Same `0x80002200` behavior as HITMAN 3, HDR on or off, no re-registration. Decided on the first frame with data since v3.6 (1.95 s with HDR on, 0.34 s off). HDR on is very dark, nearly every word has a top byte of `0xc0` to `0xc4`. An HDR change only applies after a restart. | [hdr2200-alpha-detection](hdr2200-alpha-detection.md) |
 | YouTube (the PS4 app) | With HDR on it registers `0x88740000`, but the buffer holds 8-bit ARGB while SDR video or its own UI is showing and real PQ for HDR video, with no re-registration between. Wrong colors on SDR content until v3.5. | [youtube-hdr-8bit](youtube-hdr-8bit.md) |
-| Netflix (the PS4 app) | Works in SDR and with the console's HDR on, with nothing title-specific in the plugin. That is from testing it, no capture of it is kept in the repo, so the formats it registers aren't recorded here. | none yet |
+| Netflix (CUSA00127) | 4.0.0 worked; 4.0.2 crashed; original 4.0.3 rejected executable library mappings with commitment bit clear. Fixed in the 4.0.3 compatibility build; base PS4 capture passed on NexHEN, GoldHEN and ps4HEN. PS4 Pro pending. | [netflix-hook-memory-validation](netflix-hook-memory-validation.md) |
 | PS4 Ambilight companion app (`SHMY00091`) | Not a game, but GoldHEN loads the plugin into it too. The plugin skips it since v3.2. | [architecture](../architecture.md) |
+
+## Homebrew and HEN-specific loading
+
+Lapy captures through the game plugin on GoldHEN and ps4HEN, but NexHEN does not show plugin startup for its custom title ID. Itemzflow and other compatible homebrew can stream their own colors through Shell Feed instead; Lapy cannot use that fallback in the tested setup. See [NexHEN homebrew plugin loading](nexhen-homebrew-plugin-loading.md) for evidence and the open loader issue.
 
 ## Patterns worth knowing
 

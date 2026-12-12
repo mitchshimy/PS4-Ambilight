@@ -17,6 +17,8 @@ Historical release notes, comment archives and debugging write-ups describe the 
 
 ## Debugging write-ups
 
+- [Netflix hook memory validation](debugging/netflix-hook-memory-validation.md): executable SPRX mappings with a clear commitment bit, diagnostic trail and cross-HEN validation.
+
 Investigations with the evidence and the wrong turns left in.
 
 - [framebuffer-flicker](debugging/framebuffer-flicker.md): the v3.3 flicker and

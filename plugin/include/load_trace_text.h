@@ -18,7 +18,7 @@
 
 #include "ambilight_paths.h"
 
-#define LOADTRACE_PATH      AMBILIGHT_DATA_DIR "/ps4_ambient_loadlog.txt"
+#define LOADTRACE_PATH      AMB_DEBUG "/ps4_ambient_loadlog.txt"
 #define LOADTRACE_BUF_MAX   6144     // lines wait here until report_file=1 is known; plugin_load writes well under 3 KB
 #define LOADTRACE_LINE_MAX  256
 #define LOADTRACE_FILE_CAP  49152    // a launch that finds the file bigger than this starts it over (once per launch)

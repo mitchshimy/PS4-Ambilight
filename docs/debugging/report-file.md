@@ -1,7 +1,7 @@
 # The report file
 
 Since v3.9.1 the release build can write one small text file per game,
-`/data/ps4-ambilight/ps4_ambient_report_<TITLEID>.txt`, for example `ps4_ambient_report_CUSA11395.txt`.
+`/data/ps4-ambilight/reports/ps4_ambient_report_<TITLEID>.txt`, for example `ps4_ambient_report_CUSA11395.txt`.
 It is what to attach when a game doesn't work, instead of running a debug build and
 capturing UDP. **It is off by default**, see below. Everything in it was already kept in plain globals in every build, only the
 packets that send them are debug-only. It holds no personal data: no WLED address, nothing from

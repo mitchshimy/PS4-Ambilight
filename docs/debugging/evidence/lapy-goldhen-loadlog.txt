@@ -1,0 +1,55 @@
+[LAPY20002] ---- plugin_load entered: plugin 4.0.3 build da9b30a, proc_info ok (pid 68, title ID 'LAPY20002', app version '')
+[LAPY20002] config loaded: report_file 1, notifications on, wled_host set, parse_failed 0, default_created 0, bad_values 0
+[LAPY20002] notice sent: Ambilight: plugin started in LAPY20002 (v4.0.3). Checking the video hooks next.
+[LAPY20002] zone geometry built
+[LAPY20002] snapshot (before our loads): handle 50 name libSceVideoOut.sprx
+[LAPY20002] snapshot (before our loads): handle 51 name libSceGnmDriver.sprx
+[LAPY20002] snapshot (before our loads): 30 modules, highest handle 132; loaded by the title: VideoOut 50, GnmDriver 51, GnmDriverForNeoMode 0 (0 = not loaded)
+[LAPY20002] libSceVideoOut: load rc 0, handle 50; libSceGnmDriver: load rc 0, handle 51
+[LAPY20002] required symbols: sceVideoOutRegisterBuffers found, sceGnmSubmitAndFlipCommandBuffers found
+[LAPY20002] optional symbols: sceVideoOutSubmitFlip found, sceGnmSubmitAndFlipCommandBuffersForWorkload found
+[LAPY20002] other symbols: SystemServiceGetStatus found, kernel VirtualQuery found, MapDirectMemory2 found, MapDirectMemory found, Munmap found, Mprotect found, IsNeoMode found
+[LAPY20002] console: sceKernelIsNeoMode = 0 (1 PS4 Pro, 0 base PS4, -1 unknown)
+[LAPY20002] first byte at hook targets (0xE9 = forwarding stub, refused): RegisterBuffers 0x55, GnmSubmitAndFlip 0x55, SubmitFlip 0x55, GnmWorkload 0x55
+[LAPY20002] NexHEN live hooks enabled by default
+[LAPY20002] live hook 0: rc=0 installed=1 stolen=14
+[LAPY20002] HOOK-DIAG index=0 stage=complete rc=0 stolen=14 trampoline=28
+[LAPY20002] HOOK-DIAG region=800434000-80044c000 prot=5
+[LAPY20002] HOOK-DIAG query=80043c000 length=16384 committed=1 flags=11 type=0
+[LAPY20002] HOOK-DIAG query raw +0: 00 40 43 00 08 00 00 00 00 c0 44 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[LAPY20002] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 56 69 64 65 6f 4f 75 74 2e 
+[LAPY20002] HOOK-DIAG query raw +48: 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[LAPY20002] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 55 41 54 53 50 48 85 d2 b8 02 00 29 80 0f 84 a0 00 00 00 4d 89 c6 4d 
+[LAPY20002] live hook 1: rc=0 installed=1 stolen=15
+[LAPY20002] HOOK-DIAG index=1 stage=complete rc=0 stolen=15 trampoline=29
+[LAPY20002] HOOK-DIAG region=800454000-800460000 prot=5
+[LAPY20002] HOOK-DIAG query=800454000 length=16384 committed=1 flags=11 type=0
+[LAPY20002] HOOK-DIAG query raw +0: 00 40 45 00 08 00 00 00 00 00 46 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[LAPY20002] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 47 6e 6d 44 72 69 76 65 72 
+[LAPY20002] HOOK-DIAG query raw +48: 2e 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[LAPY20002] HOOK-DIAG target bytes: 55 48 89 e5 44 8b 55 10 44 8b 5d 18 44 89 c8 4d 89 c1 49 89 c8 48 89 d1 48 89 f2 89 fe ff 75 20 
+[LAPY20002] live hook 2: rc=0 installed=1 stolen=14
+[LAPY20002] HOOK-DIAG index=2 stage=complete rc=0 stolen=14 trampoline=28
+[LAPY20002] HOOK-DIAG region=80043c000-800440000 prot=5
+[LAPY20002] HOOK-DIAG query=80043c000 length=16384 committed=1 flags=11 type=0
+[LAPY20002] HOOK-DIAG query raw +0: 00 c0 43 00 08 00 00 00 00 00 44 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[LAPY20002] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 56 69 64 65 6f 4f 75 74 2e 
+[LAPY20002] HOOK-DIAG query raw +48: 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[LAPY20002] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 54 53 49 89 ce 41 89 d7 41 89 f4 e8 47 ed ff ff 48 85 c0 74 52 48 89 
+[LAPY20002] live hook 3: rc=0 installed=1 stolen=17
+[LAPY20002] HOOK-DIAG index=3 stage=complete rc=0 stolen=17 trampoline=31
+[LAPY20002] HOOK-DIAG region=800454000-800458000 prot=5
+[LAPY20002] HOOK-DIAG query=800454000 length=16384 committed=1 flags=11 type=0
+[LAPY20002] HOOK-DIAG query raw +0: 00 40 45 00 08 00 00 00 00 80 45 00 08 00 00 00 00 00 00 00 00 00 00 00 
+[LAPY20002] HOOK-DIAG query raw +24: 05 00 00 00 00 00 00 00 11 6c 69 62 53 63 65 47 6e 6d 44 72 69 76 65 72 
+[LAPY20002] HOOK-DIAG query raw +48: 2e 73 70 72 78 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[LAPY20002] HOOK-DIAG target bytes: 55 48 89 e5 41 57 41 56 41 55 41 54 53 48 83 ec 28 48 8b 1d f8 ab 00 00 49 89 cf 4d 89 cc 48 89 
+[LAPY20002] load notices done
+[LAPY20002] threads started: config rc 0, sampler rc 0, report rc 0, state rc 0 (0 = ok)
+[LAPY20002] progress thread rc 0 (0 = ok)
+[LAPY20002] plugin_load completed: hooks are in, waiting for the title's first frames
+[LAPY20002] T+3s register: buffers 2, format 0x80000000 (recognized)
+[LAPY20002] T+4s flips seen: gnm 0, videoout 1, workload 61
+[LAPY20002] T+5s sampler running: 147 passes, format 0x80000000, guard rejects 0
+[LAPY20002] notice sent: Ambilight: LAPY20002 is being captured (format 0x80000000).
+[LAPY20002] T+10s summary: register 1, flips gnm 0 / videoout 1 / workload 421, loop_passes 290, buffers 2, format 0x80000000 (recognized), guard_rejects 0, backgrounded no

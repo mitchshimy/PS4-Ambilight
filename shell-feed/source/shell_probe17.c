@@ -210,8 +210,11 @@ static void run_burst(int scene)
                (unsigned)chg[b], (done > 1 ? (done - 1) * SC_PTS : 0));
 
     // ---- raw record file for offline analysis ----
-    char path[64];
-    snprintf(path, sizeof(path), AMBILIGHT_DATA_DIR "/shell_probe_v17_s%d_burst.bin", scene);
+    char path[128];
+    sceKernelMkdir(AMB_ROOT, 0777);
+    sceKernelMkdir(AMB_REPORTS, 0777);
+    sceKernelMkdir(AMB_CAPTURES, 0777);
+    snprintf(path, sizeof(path), AMB_CAPTURES "/shell_probe_v17_s%d_burst.bin", scene);
     int32_t fd = sceKernelOpen(path, 0x200 | 0x400 | 0x001, 0777);
     if (fd < 0) { printf(TAG " BURST s%d: cannot create %s (%d)\n", scene, path, (int)fd); return; }
     struct BurstHdr h; memset(&h, 0, sizeof(h));
@@ -263,8 +266,11 @@ static void dump_bufs(int scene)
     for (int b = 0; b < g_nBuf; b++) {
         const uint64_t start = g_buf[b].start, len = g_buf[b].len;
         if (!buf_ok(&g_buf[b])) { printf(TAG " DUMP s%d buf%d: skipped (region changed or not readable)\n", scene, b); continue; }
-        char path[64];
-        snprintf(path, sizeof(path), AMBILIGHT_DATA_DIR "/shell_probe_v17_s%d_c%d.raw", scene, b);
+        char path[128];
+        sceKernelMkdir(AMB_ROOT, 0777);
+        sceKernelMkdir(AMB_REPORTS, 0777);
+        sceKernelMkdir(AMB_CAPTURES, 0777);
+        snprintf(path, sizeof(path), AMB_CAPTURES "/shell_probe_v17_s%d_c%d.raw", scene, b);
         int32_t fd = sceKernelOpen(path, 0x200 | 0x400 | 0x001, 0777);
         if (fd < 0) { printf(TAG " DUMP s%d: cannot create %s (%d)\n", scene, path, (int)fd); return; }
         static uint32_t zs[NZ][3];

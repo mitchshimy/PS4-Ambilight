@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define CLAIM_PATH          APP_DATA_DIR "/ps4_ambient_state"
+#define CLAIM_PATH          AMB_CLAIM
 #define CLAIM_TITLE         "COMPANION"   // exactly 9 characters, like a CUSA title ID
 #define CLAIM_RECORD_LEN    35
 #define CLAIM_HEARTBEAT_MS  1000u

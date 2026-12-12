@@ -1,0 +1,9 @@
+[LAPY-EARLY-D1] pid=68 module_start
+[LAPY-EARLY-D1] pid=68 plugin_load_impl ENTER
+[LAPY-EARLY-D1] pid=68 duplicate check passed; process info BEGIN
+[LAPY-EARLY-D1] pid=68 process info END rc=0 pid=68 title=LAPY20002
+[LAPY-EARLY-D1] pid=68 companion exclusion passed
+[LAPY-EARLY-D1] pid=68 first buffered log BEGIN
+[LAPY-EARLY-D1] pid=68 first buffered log END; config BEGIN
+[LAPY-EARLY-D1] pid=68 config END report=1 notifications=1
+[LAPY-EARLY-D1] pid=68 startup notice returned

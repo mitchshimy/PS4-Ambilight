@@ -58,22 +58,25 @@ typedef struct {
     int updateMask;   // SHELL_BIT_*
 } ShellSummary;
 
-static inline ShellSummary shell_summarize(bool shellOn, AssetStatus prx, AssetStatus payload)
+static inline ShellSummary shell_summarize_required(bool shellOn, AssetStatus prx, AssetStatus payload, bool needsPayload)
 {
     ShellSummary s = { SHELL_OFF, 0, 0, 0, 0 };
     if (!shellOn) return s;
 
     if (prx == ASSET_MISSING)          { s.missing++; s.missingMask |= SHELL_BIT_PRX; }
     else if (prx == ASSET_UPDATE)      { s.updates++; s.updateMask  |= SHELL_BIT_PRX; }
-    if (payload == ASSET_MISSING)      { s.missing++; s.missingMask |= SHELL_BIT_PAYLOAD; }
-    else if (payload == ASSET_UPDATE)  { s.updates++; s.updateMask  |= SHELL_BIT_PAYLOAD; }
+    if (needsPayload && payload == ASSET_MISSING)      { s.missing++; s.missingMask |= SHELL_BIT_PAYLOAD; }
+    else if (needsPayload && payload == ASSET_UPDATE)  { s.updates++; s.updateMask  |= SHELL_BIT_PAYLOAD; }
 
-    if (s.missing == 2)      s.state = SHELL_NOT_INSTALLED;
+    if (s.missing == (needsPayload ? 2 : 1))      s.state = SHELL_NOT_INSTALLED;
     else if (s.missing == 1) s.state = SHELL_INCOMPLETE;
     else if (s.updates > 0)  s.state = SHELL_UPDATE_AVAILABLE;
     else                     s.state = SHELL_OK;
     return s;
 }
+
+static inline ShellSummary shell_summarize(bool shellOn, AssetStatus prx, AssetStatus payload)
+{ return shell_summarize_required(shellOn, prx, payload, true); }
 
 // What the big button on Home does. Everything except CTA_TEST_STRIP is "do the pending work".
 typedef enum {

@@ -46,7 +46,7 @@ void shell_gates_log(void)
 }
 
 // --- the report file: /data/ps4-ambilight/ps4_ambient_report_SHELL.txt, same opt-in and layout idea as the sister's report ---
-#define SH_REPORT_PATH          AMBILIGHT_DATA_DIR "/ps4_ambient_report_SHELL.txt"
+#define SH_REPORT_PATH          AMB_REPORTS "/ps4_ambient_report_SHELL.txt"
 #define SH_REPORT_TEXT_MAX      2048
 #define SH_REPORT_REFRESH_SECS  60    // rewrite this often even when nothing changed (counters)
 #define SH_REPORT_MAX_FAILURES  3     // then stop trying for the session, like the sister
@@ -183,6 +183,8 @@ static void sh_report_snapshot(ShReport *s, uint32_t uptimeSecs)
 // Same raw-kernel-call route the probe's dumps use. Flags are FreeBSD's: O_WRONLY 1, O_CREAT 0x200, O_TRUNC 0x400.
 static int sh_report_write(const char *text, size_t len)
 {
+    sceKernelMkdir(AMB_ROOT, 0777);
+    sceKernelMkdir(AMB_REPORTS, 0777);
     int32_t fd = sceKernelOpen(SH_REPORT_PATH, 0x0001 | 0x0200 | 0x0400, 0777);
     if (fd < 0) return -1;
     int64_t w = sceKernelWrite(fd, text, len);

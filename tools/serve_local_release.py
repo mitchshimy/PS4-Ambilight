@@ -60,6 +60,8 @@ def main():
         ap.add_argument("--" + flag, help="path to " + name)
     ap.add_argument("--app-version", help="what ps4-ambilight-app.version says (default: this tree's APP_VERSION, so no notice); "
                                           "'none' leaves the file out")
+    ap.add_argument("--plugin-version", default="4.0.3")
+    ap.add_argument("--shell-version", default="4.0.3")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--host", default="0.0.0.0", help="address to listen on (default: all)")
     args = ap.parse_args()
@@ -85,6 +87,10 @@ def main():
             f.write("%s  %s\n" % (digest, name))
         print("  %-24s %8d bytes  sha256 %s...  (from %s)" % (name, os.path.getsize(dst), digest[:12], src))
         found += 1
+    for name, version in [("ps4_ambient_light.version", args.plugin_version), ("ps4_shell_feed.version", args.shell_version)]:
+        if version.lower() != "none":
+            with open(os.path.join(out, name), "w") as f:
+                f.write(version + "\n")
     appver = args.app_version if args.app_version else own_app_version()
     if appver and appver.lower() != "none":
         with open(os.path.join(out, "ps4-ambilight-app.version"), "w") as f:

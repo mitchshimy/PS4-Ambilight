@@ -3,6 +3,7 @@
 #ifndef DATA_DIR_H
 #define DATA_DIR_H
 
-#define APP_DATA_DIR "/data/ps4-ambilight"
+#include "../../common/storage_layout.h"
+#define APP_DATA_DIR AMB_ROOT
 
 #endif

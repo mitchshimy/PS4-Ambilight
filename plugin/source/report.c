@@ -35,6 +35,7 @@ typedef struct {
 // More: docs/code-comments.md (plugin/source/report.c:58)
 static int report_write_file(const char *path, const char *text, size_t len)
 {
+    sceKernelMkdir(AMB_REPORTS, 0777);
     int32_t fd = sceKernelOpen(path, 0x0001 | 0x0200 | 0x0400, 0777);
     if (fd < 0) return -1;
     ssize_t w = sceKernelWrite(fd, text, len);

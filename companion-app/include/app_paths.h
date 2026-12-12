@@ -54,8 +54,8 @@
 #define PAYLOAD_READ_PATH (active_hen == HEN_PS4HEN && file_size_of(PAYLOAD_PATH) <= 0 && file_size_of(PAYLOAD_FALLBACK_PATH) > 0 ? PAYLOAD_FALLBACK_PATH : PAYLOAD_PATH)
 // The Ambilight payload is downloaded next to the .prx, NOT into /data/payloads: a failed download must not
 // leave a half-written ".new" file sitting in a folder that payload menus list.
-#define PAYLOAD_STAGING_PATH  SHELL_DIR "/" PAYLOAD_ASSET_NAME ".new"
-#define SHELL_PRX_STAGING_PATH SHELL_PRX_PATH ".new"
+#define PAYLOAD_STAGING_PATH  AMB_CACHE "/" PAYLOAD_ASSET_NAME ".new"
+#define SHELL_PRX_STAGING_PATH AMB_CACHE "/" SHELL_PRX_ASSET_NAME ".new"
 // GoldHEN's own list of payloads to run when it loads. Confirmed on a console. If a GoldHEN version
 // ever names it differently, this one line is the only thing to change.
 #define GOLDHEN_PAYLOADS_INI  "/data/GoldHEN/payloads.ini"
