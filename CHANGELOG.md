@@ -4,11 +4,20 @@ Newest first. Each release has a one-line summary, then the changes. The reasoni
 evidence are in [docs/](docs/README.md), and the full original entries are in
 [docs/release-notes/](docs/release-notes/).
 
-Terms: the **plugin** is the GoldHEN plugin that reads the game's picture. The **shell feed**
+Terms: the **plugin** is the independent plugin that reads the game's picture. The **shell feed**
 lights the strip from the PS4's own Home screen and menus. The **companion app** is the
 on-console settings app.
 
 ## Plugin
+
+### v4.0.3
+
+- Independent multi-HEN game capture and Shell Feed integration.
+- Companion v1.04: HEN detection with manual fallback, HEN-specific installation and Shell Feed startup controls.
+- NexHEN supports app-assisted BinLoader activation; GoldHEN requires manual activation with a native notification. ps4HEN does not support Shell Feed.
+- NexHEN startup payload configuration through its native daemon (console validation pending).
+- Full patch-version update detection while retaining the legacy numeric version format.
+- Fresh independent release/debug builds, generated build identity and bundled plugin checksum. Console regression pending.
 
 ### v4.0.2
 Pro-mode games work without `report_file=1`.

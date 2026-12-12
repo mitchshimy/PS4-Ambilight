@@ -25,6 +25,7 @@
 #include <orbis/_types/video.h>   // OrbisVideoOutBufferAttribute only
 
 #include "plugin_common.h"
+#include "ambient_dynlib.h"
 #include "ambilight_paths.h"   // AMBILIGHT_DATA_DIR: every file this feed reads or writes is in that one folder
 
 #if DO_WLED_SEND_INCLUDES
@@ -36,7 +37,8 @@
 #endif
 
 #define DISABLE_FILE  AMBILIGHT_DATA_DIR "/ps4_shell_feed_off"  // [v23] create over FTP to silence the feed without a reboot
-#define TAG           "[SHELLPROBE24]"
+#define TAG           "[SHELL-NEX-P13]"
+void shell_diag(const char *fmt, ...) __attribute__((format(printf,1,2)));
 #define LIVE_HZ         30     // [v18] matches the sister project's own rate
 // LIVE_SECONDS and REPORT_SECONDS removed in v23: the send loop runs until the process exits.
 
@@ -49,7 +51,7 @@
 #define RING_SIZE       8
 #define MAX_ADDRS       4
 #define MAX_GNM_MODS    4
-#define DO_CONTROL_CALLS    1
+#define DO_CONTROL_CALLS    0
 #define ALLOW_ANY_PROCESS   0   // 1 = install hooks even if this is not GnmCompositor (do not)
 #define DO_FLIPSTATUS_CALL       0   // [v13] back OFF; answered in v12-A. See header.
 #define WATCH_SECONDS            60 // [v13] keep printing REGISTER events this long after the window

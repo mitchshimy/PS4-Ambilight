@@ -11,6 +11,8 @@
 
 #include "plugin_common.h"
 #include "ambient_internal.h"
+#include "plugin_version_marker.h"
+#define FULL_VERSION_MARKER AMBILIGHT_DATA_DIR "/ps4_ambient_version_full"
 
 #define VERSION_MARKER   AMBILIGHT_DATA_DIR "/ps4_ambient_version"  // g_pluginVersion as 8 hex digits, one line
 #define NOTICE_DWELL_SEC 5   // how long a title has to stay unusable before we say so (loading screens come and go)
@@ -45,18 +47,34 @@ static void version_notice(void)
         sceKernelClose(fd);
         if (n > 0) { buf[n] = '\0'; old = (uint32_t)strtoul(buf, NULL, 16); had = true; }
     }
-    if (had && old == cur) return;
+    uint32_t full = 0, previous = old << 8;
+    if (!plugin_version_parse(AMBIENT_VERSION_STRING, &full)) return;
+    char fullbuf[32] = {0};
+    fd = sceKernelOpen(FULL_VERSION_MARKER, 0, 0);
+    if (fd >= 0) {
+        ssize_t n = sceKernelRead(fd, fullbuf, sizeof(fullbuf)-1);
+        sceKernelClose(fd);
+        uint32_t parsed;
+        if (n > 0 && plugin_version_parse(fullbuf, &parsed) && (!had || (parsed >> 8) == old)) {
+            previous = parsed; had = true;
+        }
+    }
+    if (had && previous == full) return;
+    fd = sceKernelOpen(FULL_VERSION_MARKER, 0x0001 | 0x0200 | 0x0400, 0777);
+    if (fd >= 0) {
+        sceKernelWrite(fd, AMBIENT_VERSION_STRING "\n", sizeof(AMBIENT_VERSION_STRING));
+        sceKernelClose(fd);
+    }
     char out[16];
     int len = snprintf(out, sizeof(out), "%08x\n", (unsigned)cur);
     // O_WRONLY|O_CREAT|O_TRUNC, the BSD values (see state.c); TRUNC so a shorter value leaves no tail.
     fd = sceKernelOpen(VERSION_MARKER, 0x0001 | 0x0200 | 0x0400, 0777);
     if (fd >= 0) { sceKernelWrite(fd, out, (size_t)len); sceKernelClose(fd); }
     // Crossing v4.0: the companion app that came before it can't tell its user a newer app exists, so this is where they hear it.
-    bool appNote = had && old < 0x0400 && cur >= 0x0400;
+    bool appNote = had && previous < 0x040000 && cur >= 0x0400;
     if (had)
-        say(false, "plugin %s v%u.%u (was v%u.%u).%s", cur > old ? "updated to" : "changed to",
-            (unsigned)((cur >> 8) & 0xFF), (unsigned)(cur & 0xFF),
-            (unsigned)((old >> 8) & 0xFF), (unsigned)(old & 0xFF),
+        say(false, "plugin %s v%s.%s", full > previous ? "updated to" : "changed to",
+            AMBIENT_VERSION_STRING,
             appNote ? " Also update the companion app: github.com/mitchshimy/PS4-Ambilight/releases" : "");
 }
 

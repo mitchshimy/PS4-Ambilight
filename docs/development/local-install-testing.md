@@ -1,3 +1,5 @@
+> Historical development reference: some paths, test fixtures and SDK details describe earlier builds. For the current build use [CI and releases](ci-and-releases.md) and [multi-HEN integration](multi-hen-integration.md).
+
 # Testing the install flow without a release
 
 The companion app downloads three files: `ps4_ambient_light.prx`, `ps4_shell_feed.prx` and

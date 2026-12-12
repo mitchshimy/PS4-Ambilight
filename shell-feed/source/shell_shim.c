@@ -40,3 +40,4 @@ void ambient_handoff_diag(const char *fmt, ...)
 }
 void debug_send_raw(const uint8_t *data, int len) { (void)data; (void)len; } // zones.c's own [dev]-gated diagnostic
                                              // packets (HDR2200 detection etc.), separate from this probe's [dev] mirror
+int g_ambient_stop_workers = 0; /* Process-lifetime shell feed. */

@@ -374,7 +374,7 @@ static void help_cards_init(UiCard out[HELP_CARD_COUNT])
         "menu while no game is doing it. Turn Shell feed on under Set up, then "
         "press the button on Home: it installs the shell feed plugin and the "
         "Ambilight payload, runs the Ambilight payload immediately, and later updates or repairs "
-        "them. Autoload at boot runs the Ambilight payload whenever GoldHEN starts; "
+        "them. Autoload at boot runs the Ambilight payload whenever GoldHEN or NexHEN starts; "
         "without it, use Launch Ambilight payload in Set up to start it without rebooting -- "
         "it sends the Ambilight payload straight to the active HEN's BinLoader (port 9090). "
         "Autoload and Launch Ambilight payload both need the plugin, the shell feed and the "
@@ -1013,10 +1013,10 @@ void ui_render_home_static(UiCanvas *c, const UiFonts *f, const AmbientConfig *c
             char body[160], title[64];
             if (st->appPkgPath[0]) {
                 snprintf(title, sizeof(title), "App update downloaded: %s", st->appUpdateVersion);
-                snprintf(body, sizeof(body), "Install it from GoldHEN > Debug Settings > Package Installer.");
+                snprintf(body, sizeof(body), "Verified package saved in %s. Use your HEN package installer.", active_hen == HEN_NEXHEN ? APP_NEX_PKG_DIR : APP_PKG_DIR);
             } else {
                 snprintf(title, sizeof(title), "App update available: %s", st->appUpdateVersion);
-                snprintf(body, sizeof(body), "You have " APP_VERSION ". Press Triangle to download the new .pkg.");
+                snprintf(body, sizeof(body), "You have " APP_VERSION ". Press Triangle to download. Install manually.");
             }
             float x = warnTitle ? PAGE_MARGIN_X + noticeW + noticeGap : PAGE_MARGIN_X;
             float w = warnTitle ? CONTENT_W - noticeW - noticeGap : 808.0f;

@@ -131,7 +131,7 @@ void *ambient_state_thread(void *args)
 {
     (void)args;
     static StateRunState rs; // static: zero-initialized, off the stack
-    for (;;) {
+    while (!ambient_workers_stopping()) {
         ambient_state_tick(&rs);
         ambient_state_shell_poll(&rs);
         usleep(STATE_TICK_US);

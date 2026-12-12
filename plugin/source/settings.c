@@ -558,12 +558,12 @@ void ambient_check_config_reload(void)
 void *ambient_config_thread(void *args)
 {
     (void)args;
-    for (;;) {
+    while (!ambient_workers_stopping()) {
         uint32_t secs = (uint32_t)g_config.configReloadCheckSeconds;
         if (secs == 0) { usleep(500000); continue; } // reload off; look again in case it is switched on
         ambient_config_watch_tick();
         // Sleep in 100 ms steps so a live edit of the interval takes effect within a tenth of a second.
-        for (uint32_t i = 0; i < secs * 10u && (uint32_t)g_config.configReloadCheckSeconds == secs; i++) usleep(100000);
+        for (uint32_t i = 0; !ambient_workers_stopping() && i < secs * 10u && (uint32_t)g_config.configReloadCheckSeconds == secs; i++) usleep(100000);
     }
     return NULL;
 }

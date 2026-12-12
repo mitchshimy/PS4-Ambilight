@@ -395,6 +395,42 @@ static bool choose_hen(void)
 // Home button: pending actions The work itself lives in plugin_install.c and shell_feed.c; the...
 // More: docs/code-comments.md (companion-app/source/main.c:307)
 
+static bool setupReturnPending;
+
+static int setupReturnField;
+static float setupReturnScroll;
+
+static bool setup_shell_redirect(void)
+{
+    if (g_state.screen != UI_SCREEN_SETUP || active_hen == HEN_PS4HEN || !g_cfg.shellEnabled) return false;
+    rescan_shell_files();
+    sync_shell_summary();
+    if (home_plan(g_state.install, g_state.shell, g_state.loader).cta == CTA_TEST_STRIP &&
+        !shell_start_needs_approval()) return false;
+    setupReturnPending = true;
+    setupReturnField = g_state.focusField;
+    setupReturnScroll = g_scroll.target;
+    g_state.screen = UI_SCREEN_HOME;
+    g_state.homeFocus = HOME_FOCUS_CTA;
+    scroll_snap(0.0f);
+    g_dirty = true;
+    return true;
+}
+
+static void setup_return_if_repaired(void)
+{
+    if (!setupReturnPending) return;
+    rescan_shell_files();
+    sync_shell_summary();
+    if (home_plan(g_state.install, g_state.shell, g_state.loader).cta != CTA_TEST_STRIP ||
+        shell_start_needs_approval()) return;
+    setupReturnPending = false;
+    g_state.screen = UI_SCREEN_SETUP;
+    g_state.focusField = setupReturnField;
+    scroll_snap(setupReturnScroll);
+    g_dirty = true;
+}
+
 static bool g_quitRequested = false;   // set by the loader-off button; the main loop quits like Options
 
 // What the Home button does whenever it isn't Test strip: all pending work, plugin first (it is the...
@@ -591,6 +627,7 @@ static void handle_home_input(bool up, bool down, bool left, bool right, bool cr
             // More: docs/code-comments.md (companion-app/source/main.c:546)
             if (home_plan(g_state.install, g_state.shell, g_state.loader).cta != CTA_TEST_STRIP) {
                 do_pending_actions();
+                if (!g_quitRequested) setup_return_if_repaired();
             } else if (active_hen != HEN_PS4HEN && !g_state.testRunning && g_cfg.shellEnabled && !g_state.shellFeedRunning) {
                 shell_request_start(shell_start_needs_approval());
             } else if (g_state.testRunning) {
@@ -612,17 +649,21 @@ static void handle_home_input(bool up, bool down, bool left, bool right, bool cr
             }
             break;
         case HOME_FOCUS_HELP:
+            setupReturnPending = false;
             static bool qrAttempted = false;
             if (!qrAttempted) { qrAttempted = true; help_qr_init(); }
             g_state.screen = UI_SCREEN_HELP;
             scroll_snap(0.0f);
             break;
         case HOME_FOCUS_SETUP:
+            setupReturnPending = false;
+            if (active_hen == HEN_NEXHEN) g_cfg.shellAutoload = read_autoload_on() ? 1 : 0;
             g_state.screen = UI_SCREEN_SETUP;
             g_state.focusField = 0;
             scroll_snap(0.0f);
             break;
         case HOME_FOCUS_CUST:
+            setupReturnPending = false;
             g_state.screen = UI_SCREEN_CUSTOMIZATION;
             g_state.focusField = 0;
             scroll_snap(0.0f);
@@ -725,9 +766,8 @@ static void nudge_field(const MenuItem *item, int dir)
         return;
     }
 
-    if (active_hen != HEN_GOLDHEN && !strcmp(item->key,"shell_autoload")) { autoload_hint("Autoload is currently available only on GoldHEN."); return; }
     if (!strcmp(item->key, "shell_autoload")) {
-        // Edits GoldHEN's payload list, not this app's ini -- see toggle_autoload().
+        // Updates the active HEN's payload list, not this app's ini -- see toggle_autoload().
         toggle_autoload();
         return;
     }
@@ -769,7 +809,10 @@ static void nudge_field(const MenuItem *item, int dir)
             return;
         }
         on_shell_enabled_changed();
-        if (g_cfg.shellEnabled) autoload_hint("Shell feed enabled. Start it from Home or Set up.");
+        if (g_cfg.shellEnabled) {
+            if (setup_shell_redirect()) return;
+            autoload_hint("Shell feed enabled. Start it from Home or Set up.");
+        }
         else autoload_hint("Shell feed disabled. The loaded PRX will enter standby.");
         return;
     }
@@ -830,7 +873,7 @@ static void handle_settings_input(bool up, bool down, bool left, bool right,
                         }
                         on_shell_enabled_changed();
                     }
-                    shell_request_start(shell_start_needs_approval());
+                    if (!setup_shell_redirect()) shell_request_start(shell_start_needs_approval());
                 } else {
                     // Default FIELD_ACTION handling: "Reset preset" (the only other action today).
                     // first press arms, second press does it.
@@ -858,7 +901,7 @@ static void handle_settings_input(bool up, bool down, bool left, bool right,
         g_dirty = true;
     }
 
-    if (circle) {
+    if (circle && g_state.screen != UI_SCREEN_HOME) {
         g_state.screen = UI_SCREEN_HOME;
         scroll_snap(0.0f);
         g_dirty = true;
@@ -922,7 +965,9 @@ static void poll_app_update_dialog(void)
         updateDialogOpen = false;
         pad_flush(SDL_GetTicks());
         if (rc == 0 && result.result == ORBIS_COMMON_DIALOG_RESULT_OK &&
-            result.buttonId == ORBIS_MSG_DIALOG_BUTTON_ID_YES) do_app_update_download();
+            result.buttonId == ORBIS_MSG_DIALOG_BUTTON_ID_YES) {
+            do_app_update_download();
+        }
         pad_flush(SDL_GetTicks());
         g_dirty = true;
         return;
@@ -939,7 +984,7 @@ static void poll_app_update_dialog(void)
     updateParam.size = sizeof(updateParam);
     updateParam.mode = ORBIS_MSG_DIALOG_MODE_USER_MSG;
     updateParam.userId = g_userId;
-    snprintf(updateMessage, sizeof(updateMessage), "PS4 Ambilight application update\n\nInstalled: " APP_VERSION "\nAvailable: %s\n\nDownload the update?", promptedVersion);
+    snprintf(updateMessage, sizeof(updateMessage), "PS4 Ambilight application update\n\nInstalled: " APP_VERSION "\nAvailable: %s\n\nDownload the update for manual installation?", promptedVersion);
     updateUser.msg = updateMessage;
     updateUser.buttonType = ORBIS_MSG_DIALOG_BUTTON_TYPE_YESNO_FOCUS_NO;
     updateParam.userMsgParam = &updateUser;
@@ -1027,7 +1072,7 @@ int main(void)
     // One-time, best-effort update check against the latest GitHub release, only when there's an installed...
     // More: docs/code-comments.md (companion-app/source/main.c:1005)
     if (g_state.install == UI_INSTALL_OK || (g_cfg.shellEnabled && (g_assetPresent[ASSET_SHELL_PRX] || g_assetPresent[ASSET_PAYLOAD]))) {
-        set_status("Checking for updates...", false);
+        set_status("Ready.", false);
     } else {
         set_status(g_state.install == UI_INSTALL_DISABLED ? "Plugin installed but disabled -- enable it below." :
                    "Plugin not installed yet.", false);
@@ -1076,7 +1121,6 @@ int main(void)
     printf("[main] sceCommonDialogInitialize() = %d\n", commonDialogRet);
 
     start_background_update_check();
-
     uint32_t lastTicksMs = SDL_GetTicks();
 
     // Only input and drawing run fast; network, files, lease and update check keep their old 30 Hz cadence,
@@ -1149,6 +1193,7 @@ int main(void)
 
             poll_background_update_check();
             poll_app_update_dialog();
+            if (setupReturnPending && g_state.shellFeedRunning) setup_return_if_repaired();
 
             if (ime_is_open()) {
                 ImeHost host = ime_host();
@@ -1182,6 +1227,10 @@ int main(void)
                     (justForegrounded || nowMs - lastLoaderPollMs >= 2000u)) {
                     lastLoaderPollMs = nowMs;
                     refresh_plugin_loader_state();
+                    if (active_hen == HEN_NEXHEN) {
+                        int on = read_autoload_on() ? 1 : 0;
+                        if (g_cfg.shellAutoload != on) { g_cfg.shellAutoload = on; g_dirty = true; }
+                    }
                 }
             }
 

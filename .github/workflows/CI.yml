@@ -15,10 +15,15 @@ concurrency:
 
 jobs:
   build_prx:
-    runs-on: ubuntu-latest
+    env:
+      TOOLCHAIN_URL: ${{ vars.OPENORBIS_TOOLCHAIN_URL }}
+      TOOLCHAIN_SHA256: ${{ vars.OPENORBIS_TOOLCHAIN_SHA256 }}
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout
-        uses: actions/checkout@main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
 
       # payloads/CHECKSUMS.md is what people verify ps4-ambilight.bin against, and the release attaches that...
       # More: docs/code-comments.md (.github/workflows/CI.yml:23)
@@ -32,122 +37,71 @@ jobs:
         run: |
           set -eu
           tag="$GITHUB_REF_NAME"
-          raw=$(sed -n 's/.*g_pluginVersion *= *0x\([0-9A-Fa-f]*\).*/\1/p' plugin/source/hooks.c | head -n1)
-          if [ -z "$raw" ]; then
-            echo "::error::couldn't read g_pluginVersion from plugin/source/hooks.c"
-            exit 1
-          fi
-          val=$((16#$raw))
-          want="$(( (val >> 8) & 255 )).$(( val & 255 ))"
-          # Allows an optional "-rc.N" pre-release suffix (e.g. v3.9.4-rc1) so a shell-feed hardware test build...
-          # More: docs/code-comments.md (.github/workflows/CI.yml:46)
-          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+(\.[0-9]+)?(-rc\.?[0-9]+)?$'; then
-            echo "::error::tag '$tag' isn't a version tag like v$want.0 or v$want.0-rc1"
-            exit 1
-          fi
-          have=$(printf '%s' "${tag#v}" | cut -d. -f1,2)
-          if [ "$have" != "$want" ]; then
-            echo "::error::tag $tag is version $have but hooks.c says $want (g_pluginVersion=0x$raw). Bump one to match, delete the tag and tag again."
-            exit 1
-          fi
-          echo "tag $tag matches plugin version $want"
+          want=$(sed -n 's/^#define AMBIENT_VERSION_STRING "\([0-9.]*\)".*/\1/p' plugin/include/ambient_internal.h)
+          [[ "$want" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.?[0-9]+)?$ ]]
+          test "${tag%%-rc*}" = "v$want"
 
-      - name: Checkout GoldHEN SDK
-        uses: actions/checkout@main
-        with:
-          repository: GoldHEN/GoldHEN_Plugins_SDK
-          path: SDK
-
-      # Upstream's 64-bit detour path has real bugs (wrong instruction size, wrong jump-write variant, and a...
-      # More: docs/code-comments.md (.github/workflows/CI.yml:69)
-      - name: Patch GoldHEN SDK
-        working-directory: SDK
-        run: patch -p1 < ../patches/goldhen-sdk-detour64-fix.patch
-
-      - name: Setup variables
+      - name: Setup toolchain
         run: |
-          sudo apt install -y llvm lld
-          # The 'llvm' package on ubuntu-latest only installs versioned binaries (llvm-ar-NN), not an...
-          # More: docs/code-comments.md (.github/workflows/CI.yml:84)
-          sudo ln -sf "$(command -v llvm-ar || ls /usr/bin/llvm-ar-* | sort -V | tail -1)" /usr/local/bin/llvm-ar
-          echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_ENV
-
-      - name: Download OpenOrbis Toolchain
-        run: curl -sL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C ./
-
-      - name: Export path to SDK
-        working-directory: SDK
-        run: echo "GOLDHEN_SDK=$(pwd)" >> $GITHUB_ENV
-
-      - name: Build GoldHEN SDK
-        # Produces SDK/build/crtprx.o and SDK/libGoldHEN_Hook.a, which the
-        # plugin links against. Not prebuilt in the SDK repo.
-        working-directory: SDK
-        run: make
-
-      - name: Build (Release)
-        working-directory: plugin
-        run: make
-
-      - name: Build (Debug)
-        working-directory: plugin
-        run: make DEBUG=1
-
-      # shell-feed Stage A: built against the same patched SDK, same toolchain env, as the Stage-A merge...
-      # More: docs/code-comments.md (.github/workflows/CI.yml:111)
-      - name: Build shell-feed (Release)
-        working-directory: shell-feed
-        run: make
-
-      - name: Build shell-feed (Debug)
-        working-directory: shell-feed
-        run: make DEBUG=1
-
-      - name: Build independent cross-HEN sources
+          sudo apt-get update
+          sudo apt-get install -y clang lld make
+          bash tools/fetch_toolchain.sh
+          echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+          chmod +x OpenOrbis/PS4Toolchain/bin/linux/*
+      - name: Build unified sources
         run: |
-          make -C nexhen-port
-          make -C nexhen-port/shell-feed
-          cmp nexhen-port/artifacts/ps4_ambient_light.prx companion-app/assets/ps4_ambient_light.prx
+          make
+          make DEBUG=1
+          make -C shell-feed
+          make -C shell-feed DEBUG=1
 
       - name: Upload plugin (Release)
-        uses: actions/upload-artifact@main
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ps4_ambient_light-prx_final
-          path: nexhen-port/artifacts/ps4_ambient_light.prx
+          path: build/game/ps4_ambient_light.prx
           if-no-files-found: error
 
       - name: Upload plugin (Debug)
-        uses: actions/upload-artifact@main
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ps4_ambient_light-prx_debug
-          path: bin/plugins/prx_debug/ps4_ambient_light.prx
+          path: build/game-debug/ps4_ambient_light.prx
           if-no-files-found: error
 
       - name: Upload shell-feed (Release)
-        uses: actions/upload-artifact@main
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ps4_shell_feed-prx_final
-          path: nexhen-port/artifacts/ps4_shell_feed.prx
+          path: shell-feed/build/ps4_shell_feed.prx
           if-no-files-found: error
 
       - name: Upload shell-feed (Debug)
-        uses: actions/upload-artifact@main
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ps4_shell_feed-prx_debug
-          path: bin/plugins/prx_debug/ps4_shell_feed.prx
+          path: shell-feed/build-debug/ps4_shell_feed.prx
           if-no-files-found: error
 
   build_pkg:
+    env:
+      TOOLCHAIN_URL: ${{ vars.OPENORBIS_TOOLCHAIN_URL }}
+      TOOLCHAIN_SHA256: ${{ vars.OPENORBIS_TOOLCHAIN_SHA256 }}
+    needs: build_prx
     # PkgTool.Core's pkg_build subcommand (unlike sfo_new/sfo_setentry, which don't touch OpenSSL) needs...
     # More: docs/code-comments.md (.github/workflows/CI.yml:155)
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
-        uses: actions/checkout@main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
 
       - name: Setup variables
         run: |
-          sudo apt install -y llvm lld
+          sudo apt-get update
+          sudo apt-get install -y llvm lld
           sudo ln -sf "$(command -v llvm-ar || ls /usr/bin/llvm-ar-* | sort -V | tail -1)" /usr/local/bin/llvm-ar
           echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_ENV
           # PkgTool.Core is a self-contained .NET build that otherwise crashes on a bare runner looking for ICU...
@@ -155,12 +109,20 @@ jobs:
           echo "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1" >> $GITHUB_ENV
 
       - name: Download OpenOrbis Toolchain
-        run: curl -sL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C ./
+        run: bash tools/fetch_toolchain.sh
 
       - name: Make Linux toolchain binaries executable
         # The release tarball doesn't reliably preserve the executable bit for the Linux tools...
         # More: docs/code-comments.md (.github/workflows/CI.yml:182)
         run: chmod +x "$OO_PS4_TOOLCHAIN"/bin/linux/*
+
+      - name: Download freshly built game plugin
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ps4_ambient_light-prx_final
+          path: companion-app/assets
+      - name: Refresh bundled plugin checksum
+        run: python3 tools/sync_bundled_plugin.py companion-app/assets/ps4_ambient_light.prx
 
       - name: Compile
         # Linux equivalent of build.bat's compile loop.
@@ -209,6 +171,21 @@ jobs:
           "$PT" sfo_setentry sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value "SHMY00091"
           "$PT" sfo_setentry sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "$APP_VERSION"
 
+      - name: Provision verified packaging runtime
+        env:
+          SSL_DEB_URL: ${{ vars.OPENSSL11_DEB_URL }}
+          SSL_DEB_SHA256: ${{ vars.OPENSSL11_DEB_SHA256 }}
+        run: |
+          set -eu
+          if ! ldconfig -p | grep -F libssl.so.1.1; then
+            : "${SSL_DEB_URL:?Set immutable OpenSSL 1.1 compatibility package URL}"
+            [[ "$SSL_DEB_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+            curl -fsSL "$SSL_DEB_URL" -o "$RUNNER_TEMP/libssl1.1.deb"
+            printf '%s  %s\n' "$SSL_DEB_SHA256" "$RUNNER_TEMP/libssl1.1.deb" | sha256sum -c -
+            dpkg-deb -x "$RUNNER_TEMP/libssl1.1.deb" "$RUNNER_TEMP/openssl11"
+            echo "LD_LIBRARY_PATH=$RUNNER_TEMP/openssl11/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
+          fi
+
       - name: Build package
         working-directory: companion-app
         run: |
@@ -222,8 +199,15 @@ jobs:
           mkdir -p pkg_out
           "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_build pkg.gp4 pkg_out
 
+      - name: Validate companion package
+        working-directory: companion-app
+        run: |
+          set -o pipefail
+          "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_validate pkg_out/*.pkg | tee pkg-validation.log
+          ! grep -E "\[(FAIL|ERROR)\]" pkg-validation.log
+
       - name: Upload companion app package
-        uses: actions/upload-artifact@main
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ps4_ambient_light-companion_pkg
           path: companion-app/pkg_out/*.pkg
@@ -234,14 +218,14 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/')
     needs: [build_prx, build_pkg]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
       # Only for payloads/ and the script that checks it: the Ambilight payload (ps4-ambilight.bin) is a...
       # More: docs/code-comments.md (.github/workflows/CI.yml:268)
       - name: Checkout (payloads and tools only)
-        uses: actions/checkout@main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           sparse-checkout: |
             payloads
@@ -250,19 +234,19 @@ jobs:
           sparse-checkout-cone-mode: true
 
       - name: Download plugin (Release)
-        uses: actions/download-artifact@main
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ps4_ambient_light-prx_final
           path: prx
 
       - name: Download shell-feed (Release)
-        uses: actions/download-artifact@main
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ps4_shell_feed-prx_final
           path: prx
 
       - name: Download companion app package
-        uses: actions/download-artifact@main
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ps4_ambient_light-companion_pkg
           path: pkg
@@ -322,8 +306,9 @@ jobs:
           esac
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@da05d552573ad5aba039eaac05058a918a7bf631
         with:
+          fail_on_unmatched_files: true
           prerelease: ${{ steps.prerelease.outputs.flag }}
           files: |
             prx/ps4_ambient_light.prx

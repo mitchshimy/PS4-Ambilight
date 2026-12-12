@@ -1,3 +1,5 @@
+> Historical development reference: some paths, test fixtures and SDK details describe earlier builds. For the current build use [CI and releases](ci-and-releases.md) and [multi-HEN integration](multi-hen-integration.md).
+
 # Tools
 
 Everything in `tools/` runs on a PC, not the console. Most were built while working

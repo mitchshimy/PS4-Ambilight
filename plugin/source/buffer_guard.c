@@ -1,6 +1,7 @@
 // Never read a display buffer without asking the kernel it is mapped and CPU-readable: Mortal Kombat 11's
 // GPU-only buffers (prot 0x30) faulted the sampler. See docs/debugging/gpu-only-buffers.md. [docs/code-comments.md]
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
@@ -13,13 +14,16 @@ typedef struct {
     void    *start;
     void    *end;
     int64_t  offset;
-    int32_t  protection;   // bit0 CPU_READ, bit1 CPU_WRITE, bit4 GPU_READ, bit5 GPU_WRITE
+    int32_t  protection;   // CPU_READ=1, CPU_WRITE=2, GPU_READ=0x10, GPU_WRITE=0x20
     int32_t  memoryType;
-    uint8_t  flags;        // 1 byte: bit0 flexible, bit1 direct, bit2 stack, bit3 pooled, bit4 committed
-                           // (confirmed from an MK11 capture: 0x12 = direct + committed, then the name follows)
-    char     name[31];
-    uint8_t  pad[64];
+    uint32_t flags;        // flexible=bit0, direct=bit1, stack=bit2, pooled=bit3, committed=bit4
+    char     name[32];
 } GuardVqInfo;
+
+_Static_assert(sizeof(GuardVqInfo) == 72, "OrbisKernelVirtualQueryInfo size");
+_Static_assert(offsetof(GuardVqInfo, protection) == 24, "VirtualQuery protection offset");
+_Static_assert(offsetof(GuardVqInfo, flags) == 32, "VirtualQuery flags offset");
+_Static_assert(offsetof(GuardVqInfo, name) == 36, "VirtualQuery name offset");
 
 #define GUARD_PROT_CPU_READ 0x1
 #define GUARD_MAX_REGIONS   8   // contiguous regions walked per check

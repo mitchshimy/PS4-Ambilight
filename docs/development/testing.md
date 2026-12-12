@@ -1,12 +1,8 @@
+> Historical development reference: some paths, test fixtures and SDK details describe earlier builds. For the current build use [CI and releases](ci-and-releases.md) and [multi-HEN integration](multi-hen-integration.md).
+
 # Testing
 
-The host tests described below (`tools/test_*.c`, `tools/host_stubs/`, `tools/data/`, `companion-app/tests/`,
-`shell-feed/tools/`) are kept locally and are not committed: `.gitignore` excludes them, and CI only builds, it runs no
-tests.
-
-There is no test suite for the plugin. It runs inside a game on real hardware, so it
-gets tested there, with telemetry. The companion app has a small set of isolation
-tests that run on a PC.
+Local automated checks (when the ignored test files are available): `make -C tests` runs six plugin host suites; `bash companion-app/tests/run.sh` runs the companion host tests. Neither is committed or required by CI. Console regression remains mandatory.
 
 ## Plugin: real hardware and telemetry
 

@@ -1,3 +1,4 @@
+#include "bundled_plugin_hash.h"
 // Installing, enabling and checking the ambient light plugin, and reading GoldHEN's plugin loader
 // switch, split out of main.c. The code is as it ran on hardware.
 
@@ -250,7 +251,7 @@ void do_plugin_update(void)
     const char *tmpPath = "/app0/assets/ps4_ambient_light.prx";
     char actualHex[SHA256_HEX_SIZE];
     if (!sha256_hex_of_file(tmpPath, actualHex, sizeof(actualHex)) ||
-        !sha256_hex_matches(actualHex, "17de8232caf408e4bcd01c5bcb8aa2ac8d73483c33e8b346408388f36737d8a9")) {
+        !sha256_hex_matches(actualHex, BUNDLED_PLUGIN_SHA256)) {
         set_status("Bundled cross-HEN plugin missing or checksum mismatch.", true); return;
     }
     // Stage the new build alongside the live one, and only ever touch PLUGIN_PRX_PATH itself via...

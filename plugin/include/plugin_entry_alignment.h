@@ -1,4 +1,5 @@
-// GoldHEN plugin callbacks can be entered through a loader call path whose x86-64 stack alignment is...
+// Keep a small x86-64 entry thunk so the C implementation receives a known stack alignment while the NexHEN
+// callback path is being validated. The wrapper is retained from the working Ambilight plugin.
 // More: docs/code-comments.md (plugin/include/plugin_entry_alignment.h:1)
 #ifndef AMBIENT_PLUGIN_ENTRY_ALIGNMENT_H
 #define AMBIENT_PLUGIN_ENTRY_ALIGNMENT_H

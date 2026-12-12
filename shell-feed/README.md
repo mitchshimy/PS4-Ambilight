@@ -1,6 +1,6 @@
 # shell-feed
 
-A second GoldHEN plugin, built from this same repo, that drives the LED
+An independent Shell Feed plugin, built from this same repo, that drives the LED
 strip from the PS4 shell compositor instead of from inside a game. See
 `docs/architecture.md` for how it works and how it hands off to `plugin/`,
 `docs/loading.md` for the AutoRun/L1 runbook, `docs/findings.md` for what's

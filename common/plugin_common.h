@@ -1,8 +1,15 @@
+#ifndef AMBIENT_NEXHEN_PLUGIN_COMMON_H
+#define AMBIENT_NEXHEN_PLUGIN_COMMON_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
 #include "git_ver.h"
-#include <Common.h>
 
-#define GOLDHEN_PATH "/data/GoldHEN"
-
+/* Keep the aliases used by the shared Ambilight source. */
 #define u8  uint8_t
 #define u16 uint16_t
 #define u32 uint32_t
@@ -13,41 +20,73 @@
 #define s64 int64_t
 #define f32 float
 #define f64 double
+
 #define TEX_ICON_SYSTEM "cxml://psnotification/tex_icon_system"
 #define MAX_PATH_ 260
 
 #define attr_module_hidden __attribute__((weak)) __attribute__((visibility("hidden")))
 #define attr_public __attribute__((visibility("default")))
 
-#if (__FINAL__) == 1
+#if defined(__FINAL__) && (__FINAL__ == 1)
 #define BUILD_TYPE "(Release)"
-#define debug_printf(a, args...)
+#define debug_printf(...) ((void)0)
 #else
 #define BUILD_TYPE "(Debug)"
-#define debug_printf(a, args...) klog("[%s] (%s:%d) " a,  __func__,__FILE__, __LINE__, ##args)
+#define debug_printf(format, ...) \
+    printf("[%s] (%s:%d) " format, __func__, __FILE__, __LINE__, ##__VA_ARGS__)
 #endif
 
-#define final_printf(a, args...) klog("(%s:%d) " a, __FILE__, __LINE__, ##args)
-#define boot_ver() {\
-    final_printf("Commit: %s Branch: %s Build: %i %s\n", GIT_COMMIT, GIT_VER, GIT_NUM, BUILD_TYPE);\
-    final_printf("Built: %s\n", BUILD_DATE);\
-    final_printf("GoldHEN SDK Ver: 0x%08x\n", GOLDHEN_SDK_VERSION);\
-    final_printf("GoldHEN System SDK Ver: 0x%08x\n", sys_sdk_version());\
-}
+#define final_printf(...) printf(__VA_ARGS__)
 
-#define print_proc_info() {\
-    final_printf("process info\n");\
-    final_printf("pid: %d\n", procInfo.pid);\
-    final_printf("name: %s\n", procInfo.name);\
-    final_printf("path: %s\n", procInfo.path);\
-    final_printf("titleid: %s\n", procInfo.titleid);\
-    final_printf("contentid: %s\n", procInfo.contentid);\
-    final_printf("version: %s\n", procInfo.version);\
-    final_printf("base_address: 0x%lx\n", procInfo.base_address);\
-}
+#define boot_ver() do { \
+    final_printf("Commit: %s Branch: %s Build: %i %s\n", GIT_COMMIT, GIT_VER, GIT_NUM, BUILD_TYPE); \
+    final_printf("Built: %s\n", BUILD_DATE); \
+} while (0)
 
-void NotifyStatic(const char* IconUri, const char *text);
-void Notify(const char* IconUri, const char *FMT, ...);
-// Takes hardcoded input string 2 to strlen against during compile time.
-// startsWith(input_1, "input 2");
-#define startsWith(str1, str2) (strncmp(str1, str2, __builtin_strlen(str2)) == 0)
+/*
+ * Minimal process metadata needed by the Ambilight plugin.
+ *
+ * The app_info layout below mirrors the uploaded NexHEN source's
+ * source/common/headers/sdk_defs.h. Name/version remain empty unless a
+ * verified PS4-side source for those fields is added.
+ */
+typedef struct AmbientProcessInfo {
+    int32_t pid;
+    char name[64]; /* Reserved diagnostic field; empty on this PS4 implementation. */
+    char titleid[16];
+    /* The PS4 app_info structure used by NexHEN does not expose app version. */
+    char version[16];
+} AmbientProcessInfo;
+
+int ambient_get_process_info(AmbientProcessInfo *out);
+
+/*
+ * PS4 notification request layout copied from NexHEN's __ORBIS__
+ * nexhen_notification definition (sdk_defs.h). Keep the offsets asserted.
+ */
+typedef struct AmbientNotificationRequest {
+    int32_t type;
+    int32_t request_id;
+    int32_t priority;
+    int32_t message_id;
+    int32_t target_id;
+    int32_t user_id;
+    int32_t unknown1;
+    int32_t unknown2;
+    int32_t app_id;
+    int32_t error_number;
+    int32_t unknown3;
+    uint8_t use_icon_uri;
+    char message[1024];
+    char icon_uri[1024];
+    char reserved[1024];
+} AmbientNotificationRequest;
+
+void NotifyStatic(const char *icon_uri, const char *text);
+void Notify(const char *icon_uri, const char *format, ...)
+    __attribute__((format(printf, 2, 3)));
+
+/* Compile-time prefix helper retained for shared source compatibility. */
+#define startsWith(str1, str2) (strncmp((str1), (str2), __builtin_strlen(str2)) == 0)
+
+#endif /* AMBIENT_NEXHEN_PLUGIN_COMMON_H */

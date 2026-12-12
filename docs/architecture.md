@@ -5,7 +5,7 @@ PS4 Ambilight is two separate programs that share a config file.
 ```
  game process (any title)                 companion app (SHMY00091)
  +---------------------------+            +---------------------------+
- | GoldHEN loads the plugin  |            | on-console settings UI    |
+ | Active HEN loads plugin  |            | on-console settings UI    |
  |  - hooks the flip calls   |            |  - edits the ini          |
  |  - sampler thread reads   |            |  - Test Strip (live       |
  |    the finished frame     |            |    preview to WLED)       |
@@ -20,8 +20,7 @@ PS4 Ambilight is two separate programs that share a config file.
 
 ## Plugin
 
-`plugin/` builds `ps4_ambient_light.prx`, a GoldHEN plugin. GoldHEN injects it
-into every title. Inside the game's own process it hooks the calls a game uses
+`plugin/` builds `ps4_ambient_light.prx`, an independent multi-HEN plugin. The active HEN loads it into configured titles. Inside the game's own process it hooks the calls a game uses
 to flip a frame to the screen (see [videoout-hooks](debugging/videoout-hooks.md)),
 keeps track of which buffer slot is which, and runs a sampler thread that reads
 zones out of the finished frame, pushes them through the color pipeline and
@@ -72,7 +71,7 @@ part that reads the screen is the plugin. But a plugin has no UI, and editing an
 ini file with a controller is miserable, so the app exists to cover setup,
 testing and updates. The ini file is the only thing they share.
 
-## GoldHEN loads the plugin into the app too
+## Active HEN loads plugin into the app too
 
 "Every title" includes the companion app, which GoldHEN sees as just another
 title id, `SHMY00091`. Until v3.2 that was harmless, because the app never went

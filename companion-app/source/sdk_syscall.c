@@ -29,4 +29,3 @@ __asm__(
     "  movq $0xFFFFFFFFFFFFFFFF, %rdx\n"
     "  retq\n"
 );
-

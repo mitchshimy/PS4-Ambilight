@@ -4,6 +4,10 @@
 #define AMBIENT_INTERNAL_H
 
 #include <stdint.h>
+#include "ambient_hook.h"
+#define HOOK_INIT(name) AmbientHook hook_##name
+#define HOOK_EXTERN(name) extern AmbientHook hook_##name
+#define HOOK_CONTINUE(name, type, ...) ((type)hook_##name.trampoline)(__VA_ARGS__)
 #include <stdbool.h>
 #include <stddef.h>
 #include <orbis/libkernel.h>
@@ -177,7 +181,7 @@ uint64_t ambient_resolve_readable(uint64_t bufferAddr); // readable address (ori
 void send_remap_diag_packet(uint32_t flags, uint32_t created, uint32_t failed, uint32_t passes, int32_t lastRet, uint64_t lastAlias); // RMAP, network.c, debug builds only
 // [report] -- v3.9.1, report.c. The per-title report file, for when a capture isn't practical.
 // More: docs/code-comments.md (plugin/include/ambient_internal.h:234)
-#define AMBIENT_VERSION_STRING "4.0.2"
+#define AMBIENT_VERSION_STRING "4.0.3"
 extern volatile uint32_t g_neoDriverEnabled;     // ini [compat] neo_driver (optional): 1 on (default), 0 off
 extern volatile uint32_t g_reportEnabled;        // ini [compat] report_file (optional): 1 on, default 0 (off)
 extern volatile uint32_t g_reportLoopPasses;     // bumped once per completed sampler loop, sample_thread.c
@@ -274,7 +278,7 @@ void applyDarkThreshold(uint32_t zoneIdx, uint8_t *r, uint8_t *g, uint8_t *b); /
 // [sample_thread] -- the worker thread itself (sample_thread.c), started by main.c's plugin_load
 void *ambient_sample_thread(void *args);
 
-// [hooks] -- GoldHEN loader metadata + real-hook state (hooks.c)
+// [hooks] -- plugin metadata + real-hook state (hooks.c)
 #define MAX_TRACKED_BUFFERS 16
 extern volatile uint64_t g_bufferAddrs[MAX_TRACKED_BUFFERS];
 extern volatile int32_t  g_bufferCount;
@@ -345,5 +349,9 @@ HOOK_EXTERN(sceGnmSubmitAndFlipCommandBuffersForWorkloadPtr);
 // g_smoothedRgb itself (the actual per-zone color array) stays private to sample_thread.c -- nothing...
 // More: docs/code-comments.md (plugin/include/ambient_internal.h:434)
 extern bool g_smoothedRgbValid;
+
+/* Cooperative shutdown for all plugin-owned workers. */
+extern int g_ambient_stop_workers;
+static inline int ambient_workers_stopping(void) { return __atomic_load_n(&g_ambient_stop_workers, __ATOMIC_ACQUIRE); }
 
 #endif // AMBIENT_INTERNAL_H

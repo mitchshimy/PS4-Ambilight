@@ -13,6 +13,8 @@ or [history](history.md) if you want to know how it got here.
 - [code-comments](code-comments.md): the full text of every code comment that was longer than two
   lines, moved out of the source; the code keeps a short note and a pointer.
 
+Historical release notes, comment archives and debugging write-ups describe the builds tested at the time; they are not current installation or build instructions. See [multi-HEN integration](development/multi-hen-integration.md) for the current architecture and validation status.
+
 ## Debugging write-ups
 
 Investigations with the evidence and the wrong turns left in.
@@ -63,7 +65,7 @@ Investigations with the evidence and the wrong turns left in.
 - [orbis-gotchas](development/orbis-gotchas.md): console behavior that surprised us
 - [companion-app-updater](development/companion-app-updater.md): how the self-updater
   works and broke
-- [ci-and-releases](development/ci-and-releases.md): the workflow and the GoldHEN SDK patch
+- [ci-and-releases](development/ci-and-releases.md): the current independent build and release workflow
 - [testing](development/testing.md): telemetry, the tools, and the app's tests
 - [local-install-testing](development/local-install-testing.md): trying the app's installer
   against your own PC instead of a GitHub release

@@ -1,3 +1,5 @@
+> Historical development reference: some paths, test fixtures and SDK details describe earlier builds. For the current build use [CI and releases](ci-and-releases.md) and [multi-HEN integration](multi-hen-integration.md).
+
 # Companion app self-updater
 
 How the app installs, updates and enables the plugin from GitHub releases, and the

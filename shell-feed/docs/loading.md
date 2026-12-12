@@ -6,6 +6,10 @@ It describes how the probe this module is built from has actually been
 loaded and run, person-confirmed on real hardware. shell-feed inherits this
 runbook unchanged at Stage A, since Stage A changes packaging, not behaviour.
 
+## Current companion workflow
+
+On NexHEN, Home can enable BinLoader and start Shell Feed. On GoldHEN, enable BinLoader manually when prompted; the app displays a native notification and an in-app error. ps4HEN does not support Shell Feed. The GoldHEN AutoRun instructions and historical test evidence below remain specific to GoldHEN.
+
 ## GoldHEN AutoRun
 
 GoldHEN v2.4b18.10 added **AutoRun**: GoldHEN settings -> Utilities ->

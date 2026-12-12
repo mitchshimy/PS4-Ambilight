@@ -25,6 +25,7 @@
 #include "claim_file.h"
 #include "lease.h"
 #include "payload_ini.h"
+#include "nex_payload_autoload.h"
 #include "settings.h"
 #include "ui_screens.h"
 #include "shell_feed.h"
@@ -486,7 +487,7 @@ void do_shell_repair(void)
         bool launched = launch_payload_now();
         if (!launched) {
             set_status(g_cfg.shellAutoload
-                ? "Shell feed installed. It also loads next time GoldHEN starts (Autoload is on)."
+                ? "Shell feed installed. It also loads next time the active HEN starts (Autoload is on)."
                 : "Shell feed installed. Run the Ambilight payload via Launch Ambilight payload in Set up, or enable BinLoader and retry.", false);
         } else if (g_cfg.shellAutoload) {
             set_status("Shell feed startup requested. Autoload at boot is also on.", false);
@@ -498,15 +499,15 @@ void do_shell_repair(void)
     }
 }
 
-// ---- autoload: GoldHEN's payload list ----
+// ---- autoload: active HEN payload registry ----
 
 bool read_autoload_on(void)
 {
-    if(active_hen != HEN_GOLDHEN) return false;
+    if(active_hen != HEN_GOLDHEN && active_hen != HEN_NEXHEN) return false;
     size_t len;
-    char *buf = read_small_file(GOLDHEN_PAYLOADS_INI, &len);
+    char *buf = read_small_file(active_hen == HEN_NEXHEN ? "/data/nexHEN/payloads.ini" : GOLDHEN_PAYLOADS_INI, &len);
     if (!buf) return false;
-    bool on = payload_autoload_state(buf, len, PAYLOAD_ASSET_NAME) == AUTOLOAD_ON;
+    bool on = active_hen == HEN_NEXHEN ? nex_payload_autoload(buf,len,PAYLOAD_ASSET_NAME) : payload_autoload_state(buf, len, PAYLOAD_ASSET_NAME) == AUTOLOAD_ON;
     free(buf);
     return on;
 }
@@ -543,7 +544,8 @@ void autoload_hint(const char *msg)
 
 void toggle_autoload(void)
 {
-    if(active_hen != HEN_GOLDHEN) return;
+    if(active_hen != HEN_GOLDHEN && active_hen != HEN_NEXHEN) return;
+    if (active_hen == HEN_NEXHEN) g_cfg.shellAutoload = read_autoload_on();
     bool want = !g_cfg.shellAutoload;
     if (want) {
         // Tell the person what is missing, in the order they would fix it.
@@ -563,6 +565,24 @@ void toggle_autoload(void)
             autoload_hint("Autoload needs the Ambilight payload and shell feed files: install them from Home first.");
             return;
         }
+    }
+    if (active_hen == HEN_NEXHEN) {
+        char reply[256]={0};
+        if (!nex_payload_set(want,reply,sizeof reply)) {
+            autoload_hint(reply[0]?reply:"NexHEN payload autoload IPC failed. Retry or use Toolbox.");
+            set_status(g_state.settingsHint,true);
+            g_cfg.shellAutoload = read_autoload_on();
+            return;
+        }
+        g_cfg.shellAutoload = read_autoload_on();
+        if (g_cfg.shellAutoload != want) {
+            autoload_hint("NexHEN accepted autoload, but registry readback failed.");
+            set_status(g_state.settingsHint,true);
+            return;
+        }
+        autoload_hint(want ? "Autoload on. NexHEN also attempts to start the payload now." : "Autoload off. Running payload is unchanged.");
+        set_status(g_state.settingsHint,false);
+        return;
     }
     if (!write_autoload(want)) {
         set_status("Couldn't update GoldHEN's payload list -- autoload unchanged.", true);

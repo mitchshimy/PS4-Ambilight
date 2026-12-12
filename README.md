@@ -1,13 +1,10 @@
-> **Multi-HEN integration candidate:** companion v1.04 supports GoldHEN, NexHEN and ps4HEN game capture. Shell Feed startup is supported on GoldHEN and NexHEN; ps4HEN has no supported BinLoader path. See [integration notes](docs/development/multi-hen-integration.md). The GoldHEN-specific instructions below remain for legacy installations.
-
 # PS4 Ambilight
 
 <p align="center">
   <img src="companion-app/sce_sys/icon0.png" alt="PS4 Ambilight companion app icon" width="700" height="400">
 </p>
 
-Ambilight for a jailbroken PS4, driven by a real [WLED](https://kno.wled.ge/) strip. A
-[GoldHEN](https://github.com/GoldHEN/GoldHEN) plugin reads the console's own video output while
+Ambilight for a jailbroken PS4, driven by a real [WLED](https://kno.wled.ge/) strip. An independent multi-HEN plugin reads the console's own video output while
 you play and streams the edge colors to WLED over the network. No capture card, no PC, nothing
 plugged in between the console and the TV, no camera pointed at it. It works in Netflix and
 YouTube as well as in games.
@@ -15,7 +12,7 @@ YouTube as well as in games.
 ```
 PS4 game or app (Netflix, YouTube, ...)
    |
-PS4-Ambilight plugin (GoldHEN)
+PS4-Ambilight plugin (GoldHEN / NexHEN / ps4HEN)
    |   DDP over your network
 WLED controller
    |
@@ -33,7 +30,7 @@ LED strip
 
 ## What you need
 
-- A PS4 running [GoldHEN](https://github.com/GoldHEN/GoldHEN)
+- A PS4 running GoldHEN, NexHEN or ps4HEN
 - A WLED controller with an LED strip, on the same network as the PS4
 - The companion app `.pkg` from [Releases](../../releases)
 
@@ -43,10 +40,26 @@ The [shell feed](#shell-feed-optional), which lights the strip outside games too
 installs from the same app.
 
 > [!IMPORTANT]
-> Get GoldHEN running first. This project is a GoldHEN plugin plus a standalone companion app,
+> Get your supported HEN running first. This project is a multi-HEN plugin plus a standalone companion app,
 > not a jailbreak on its own.
 
+## HEN compatibility
+
+GoldHEN is the primary setup described here. The same companion package and independent game
+plugin also support NexHEN and ps4HEN; you do not need a separate build for each HEN.
+
+| Feature | GoldHEN | NexHEN | ps4HEN |
+|---|---|---|---|
+| Game and streaming-app capture | Supported | Supported | Supported |
+| Companion installation and plugin registration | Supported | Supported | Supported |
+| Optional Shell feed | Supported | Supported | Not supported |
+| BinLoader for starting Shell feed | Enable manually when prompted | Companion can enable it | Not available |
+| Shell feed startup configuration in companion | Supported | Implemented; console validation pending | Not supported |
+| Native payload startup | AutoRun | Toolbox: Load at Startup (Ambilight startup not yet validated) | Not supported by this project |
+
 ## Tested on
+
+The following table records historical production hardware results; the unified v1.04 build still requires regression testing. Prior cross-HEN validation is documented in [integration notes](docs/development/multi-hen-integration.md).
 
 | | |
 |---|---|
@@ -54,12 +67,14 @@ installs from the same app.
 | PS4 firmware (shell feed + standalone payload) | 9.00, 12.52, and 11.02 (reported on a PS4 Pro) |
 | PS4 Pro | works in Red Dead Redemption, Devil May Cry 5, NFS Hot Pursuit Remastered, YouTube and Netflix (v4.0.2, one console). Tekken 7 stays dark and Street Fighter 6 flickers. See [Reporting a game](#reporting-a-game) |
 | GoldHEN | 2.4b18.9, 2.4b18.10 and 2.4b18.12 |
+| NexHEN | Game capture and manual Shell feed startup validated in development; exact HEN version not recorded |
+| ps4HEN | 2.2.0 BETA: detection and game capture validated in development |
 | LED strip | WS2812B, 229 LEDs (73 top, 41 right, 73 bottom, 42 left), starting at the bottom left and running clockwise |
 | Controller | WLED, latest release |
 
 The standalone payload supports the 39 firmware versions in the [shell-feed support list](shell-feed/docs/support-matrix.md). End-to-end hardware runs are recorded for 9.00, 11.02 and 12.52.
 
-On a PS4 Pro, games that run in Pro mode load a different graphics driver (`libSceGnmDriverForNeoMode`). Since v4.0.2 the plugin hooks it automatically. This has only been tested on one Pro. If a game crashes, add this to `/data/ps4-ambilight/ps4_ambient_light.ini` and report the game:
+PS4 Pro support is still a work in progress. On a PS4 Pro, games that run in Pro mode load a different graphics driver (`libSceGnmDriverForNeoMode`). Since v4.0.2 the plugin hooks it automatically. This has only been tested on one Pro. If a game crashes, add this to `/data/ps4-ambilight/ps4_ambient_light.ini` and report the game:
 
 ```
 [compat]
@@ -68,8 +83,8 @@ neo_driver=0
 
 The [game report](#reporting-a-game) records the console model and checks which layout a game's picture fits, so a report from a Pro owner settles it; see [ps4-pro-tiling](docs/debugging/ps4-pro-tiling.md).
 
-Other setups very likely work too, since the plugin only depends on GoldHEN and a WLED controller
-on your network. If you try a different firmware, GoldHEN version or strip, a note in an
+Other setups very likely work too, since the plugin uses a supported HEN and a WLED controller
+on your network. If you try a different firmware, HEN version or strip, a note in an
 [issue](../../issues) helps.
 
 ## What it does
@@ -98,20 +113,30 @@ on your network. If you try a different firmware, GoldHEN version or strip, a no
 
 ## Quick start
 
-1. In GoldHEN, turn on the plugin loader: open **Settings**, choose **★ GoldHEN ★**, go to
-   **Plugin Settings** and tick **Enable Plugins Loader**. With it off, GoldHEN loads no plugins
-   at all, this one included. The companion app checks this switch too: if it's off, Home says so
-   ahead of everything else, but GoldHEN won't let you change it while an app is open, so you
-   turn it on yourself with the app closed.
+### Before installing: choose your HEN
+
+**GoldHEN (primary setup):** Open **Settings > ★ GoldHEN ★ > Plugin Settings** and enable
+**Enable Plugins Loader**. Close any running game or app first. The companion checks this switch
+and prompts you if it is off.
+
+**NexHEN:** Load NexHEN normally. The companion installs the plugin and registers it for every
+title through NexHEN's plugin service. You can inspect the registration in Toolbox under
+**Plugin Autoload**.
+
+**ps4HEN:** Load ps4HEN normally. The companion installs and registers the game plugin in
+ps4HEN's own plugin registry. Shell feed is unavailable; no BinLoader setup is needed.
+
+### Install and configure Ambilight
+
+1. Complete the preparation for your HEN above.
 2. Install the companion app `.pkg` from [Releases](../../releases) like any other homebrew
    package. (To build it yourself, see [`companion-app/README.md`](companion-app/README.md).)
-3. Open it. On **Home**, press the main button. It reads **Install**, **Update** or **Enable**,
+3. Open it. The app detects the active HEN; if detection is inconclusive, select the HEN manually. On **Home**, press the main button. It reads **Install**, **Update** or **Enable**,
    depending on what it finds, and puts the plugin in place:
-   - **Install**: `ps4_ambient_light.prx` isn't on the console yet. Pressing it downloads the
-     latest release build to GoldHEN's plugin folder.
-   - **Update**: the `.prx` is installed but older than the latest release.
-   - **Enable**: the `.prx` is present, but its `plugins.ini` entry is commented out or missing,
-     so GoldHEN isn't loading it.
+   - **Install**: `ps4_ambient_light.prx` isn't on the console yet. Pressing it installs the bundled cross-HEN build into the detected HEN’s plugin folder.
+   - **Update**: the installed `.prx` differs from the plugin bundled with this companion version.
+   - **Enable**: the `.prx` is present, but its HEN-specific plugin registration is disabled or missing,
+     so the active HEN is not loading it.
    - Once it's installed and enabled, the button becomes **Test Strip**.
 4. Go to **Set up** and enter your WLED controller's IP address and your strip's layout. Details
    are in [Set up your strip](#set-up-your-strip). **Test Strip** stays locked until this is
@@ -132,7 +157,7 @@ The companion app's Help screen (Home, then Help) keeps to six short cards. This
 longer version. Pressing **△ Triangle** on that screen opens a QR code pointing at this heading,
 so you can read it on a phone without typing a URL on a controller.
 
-**Home says "Plugin loader is off", or nothing happens in any game.**
+**GoldHEN: Home says "Plugin loader is off", or nothing happens in any game.**
 GoldHEN's plugin loader is a separate switch from the plugin's own `plugins.ini` entry, and with it
 off GoldHEN loads no plugins for any game. Home reads the switch from GoldHEN's own settings file
 (`/data/GoldHEN/config.ini`, `PluginLoader_Enabled` under `[PluginLoader]`) and, when it's off, puts
@@ -145,6 +170,11 @@ the file by hand doesn't turn the loader on and GoldHEN's menu would still show 
 never mentions the loader and a game still shows nothing, the settings file may not have that entry
 (an older GoldHEN): Home only acts when the file says the loader is off. Check the switch in
 GoldHEN's menu, and if the plugin still doesn't load after turning it on, restart GoldHEN.
+
+**NexHEN or ps4HEN: the plugin is not enabled.**
+Use **Enable** on Home to register the installed plugin. If registration fails, check NexHEN's
+Plugin Autoload page or ps4HEN's native Plugin Manager, respectively, and retry. GoldHEN's
+Plugin Loader switch does not apply to these HENs.
 
 **The strip stays completely dark.**
 Re-check `wled_host` and `wled_port` under **Set up**. Confirm WLED's realtime UDP listener is
@@ -195,9 +225,9 @@ installing, updating, repairing or enabling, the button on Home does that instea
 comes back once it's done. Turning the Shell feed switch off removes its part of that check.
 
 **Autoload at boot won't turn on.**
-Pressing the row says what is missing, in this order: the Shell feed switch is off, the plugin
+On GoldHEN and NexHEN, pressing the row says what is missing, in this order: the Shell feed switch is off, the plugin
 isn't installed or isn't enabled, or the shell feed files aren't installed yet. Fix that from
-**Home**, then press it again. Turning it off always works.
+**Home**, then press it again. Disabling autoload does not stop an already running payload. On NexHEN, use Toolbox if the companion cannot update the registry.
 
 **The strip flickers between two sources while the companion app is open.**
 That was the app and the shell feed both sending. With the Shell feed switch on, the app claims the
@@ -210,12 +240,10 @@ the strip flickers, press **Save setup**. Update the app if it still happens, an
 Fully close and reopen the companion app. A stale in-memory state from before an update can look
 like this until the app restarts.
 
-**The plugin update from Home fails or hangs.**
-That path hasn't been exercised end to end on every network setup, see the known-limitations note
-in [`companion-app/README.md`](companion-app/README.md). If it fails, download the `.prx` from
-[Releases](../../releases) and drop it into GoldHEN's plugin folder by hand. The same goes for the
-shell feed's two files: put `ps4_shell_feed.prx` in `/data/ps4-ambilight` and
-`ps4-ambilight.bin` in `/data/payloads`.
+**Installation or an update from Home fails.**
+The game plugin is bundled with the companion; Shell feed files are downloaded separately.
+Retry the action shown on Home. If necessary, use the matching files from [Releases](../../releases)
+and the paths in [Configuration](#configuration). Missing files are reported rather than silently repaired.
 
 ## Set up your strip
 
@@ -262,7 +290,7 @@ at a combination.
 The plugin lights the strip while a game or streaming app is on screen. The **shell feed**,
 [`shell-feed/`](shell-feed/README.md), is a second plugin that lights it from the PS4's own Home
 screen, Settings and quick menu the rest of the time, and steps aside whenever a game starts. It is
-**off by default** and is confirmed working on firmware **9.00, 11.02 and 12.52** with the current standalone payload
+**off by default**, available on GoldHEN and NexHEN, and is confirmed working on firmware **9.00, 11.02 and 12.52** with the current standalone payload
 ([support matrix](shell-feed/docs/support-matrix.md)). With it off, the companion app does nothing
 shell-related at all.
 
@@ -271,15 +299,15 @@ shell-related at all.
 2. Back on **Home** a **Shell feed** banner appears next to the plugin's. Press the main button. It
    reads **Install shell feed**, or **Install all (3)** if the plugin isn't installed either. It
    downloads `ps4_shell_feed.prx` into `/data/ps4-ambilight` and the Ambilight payload `ps4-ambilight.bin`
-   into `/data/payloads` (both folders are created if missing), and checks each file's SHA-256
+   into `/data/payloads` on GoldHEN or `/data/nexHEN/payloads` on NexHEN (folders are created if missing), and checks each file's SHA-256
    before keeping it. The app then reads **Shell feed installed**.
-3. The Ambilight payload is what puts the shell feed into the console's compositor, so it has to run after
-   GoldHEN loads. Either run it by hand from GoldHEN's **Payloader**, press **Launch Ambilight payload** on
-   **Set up** (it sends the payload to GoldHEN's BinLoader, no reboot needed), or turn on
-   **Autoload at boot** there. Autoload adds the Ambilight payload to GoldHEN's AutoRun list
-   (`/data/GoldHEN/payloads.ini`) and leaves every other line in the file alone. If something goes
-   wrong at boot, hold **L1** while GoldHEN loads to skip all AutoRun payloads for that boot
-   ([details](shell-feed/docs/loading.md)).
+3. Start Shell feed from Home:
+   - **GoldHEN:** If BinLoader is disabled, the app shows an error and a native PS4 notification.
+     Enable BinLoader in GoldHEN yourself, then retry.
+   - **NexHEN:** Press **Enable BinLoader & Start Shell feed** if prompted. The companion can
+     enable BinLoader and start the feed in one action.
+   - **ps4HEN:** Shell feed is not supported. Use the game plugin alone.
+
 
 The main button keeps the three files current afterwards:
 
@@ -291,17 +319,28 @@ The main button keeps the three files current afterwards:
 | any mix with the plugin | **Install all (n)** / **Update all (n)** | everything pending, plugin first |
 
 The app can't install itself. When a newer companion app is out, Home shows **App update available** and Help's header
-says so too. Press **Triangle** on Home to download the new `.pkg` to `/data/pkg` (it makes the folder if needed) as `ps4-ambilight-app-1.03.pkg`; the app
-removes its older packages there and checks the new one against its published checksum. Then install it from **GoldHEN > Debug Settings > Package Installer** over the old
-one. A newer app also shows a console notification ("App update v1.03 available") when the app starts, if notifications are on. Without a network connection, or if the download fails, take the `.pkg` from [Releases](../../releases) instead. It
+says so too. Press **Triangle** on Home to download the new `.pkg` to `/data/pkg` (it makes the folder if needed) with the downloaded version in the filename; the app
+removes its older packages there and checks the new one against its published checksum. Then install it using your HEN’s package installer (on GoldHEN, **GoldHEN > Debug Settings > Package Installer**) over the old
+one. A newer app also shows a console notification  when the app starts, if notifications are on. Without a network connection, or if the download fails, take the `.pkg` from [Releases](../../releases) instead. It
 checks at launch, so you need a network connection for it to know.
 
 While the Shell feed switch is on, the app claims the strip whenever Set up, Customization or Test
 Strip is sending, the same way a game does, so the shell feed doesn't send over it. It lets go when
 you leave those screens or press the PS button. To switch the shell feed off, turn the switch off
-and press **Save setup**: it stops, and the files stay installed. Autoload only turns on once the
-plugin, the shell feed and the Ambilight payload are installed, and pressing it before then tells you which is
-missing.
+and press **Save setup**: it stops, and the files stay installed.
+
+### Shell feed startup
+
+**GoldHEN:** Enable **Autoload at boot** in Set up once the plugin is enabled and both Shell feed
+files are installed. This configures GoldHEN's AutoRun list. See [loading details](shell-feed/docs/loading.md)
+for the native Payloader and recovery instructions.
+
+**NexHEN:** NexHEN has its own **Toolbox > Load at Startup** page and supports the entry
+`ps4-ambilight.bin?autoload` in `/data/nexHEN/payloads.ini`. The companion already installs the
+payload in NexHEN's payload directory. Enable **Autoload at boot** in Set up to configure this entry through NexHEN's native daemon. Enabling also attempts to start the payload immediately; disabling only changes startup behaviour.
+Automatic Shell feed startup through NexHEN has not yet been validated on the console.
+
+**ps4HEN:** No Shell feed startup configuration is needed.
 
 To try the install flow without publishing a release, serve the files from your PC with
 [`tools/serve_local_release.py`](tools/serve_local_release.py), see
@@ -309,9 +348,17 @@ To try the install flow without publishing a release, serve the files from your 
 
 ## Configuration
 
-Everything the project writes on the console is in one folder, `/data/ps4-ambilight/` (the config, the
-reports, the claim file, the shell feed's `.prx`), so it is easy to find, back up or delete. Only
-GoldHEN's own `/data/GoldHEN/` and `/data/payloads/` are elsewhere.
+Shared settings, reports, claim files and the Shell feed PRX live in `/data/ps4-ambilight/`.
+The game plugin and startup payload use the active HEN's own directories:
+
+| HEN | Game plugin directory | Plugin registry | Shell feed payload directory |
+|---|---|---|---|
+| GoldHEN | `/data/GoldHEN/plugins` | `/data/GoldHEN/plugins.ini` | `/data/payloads` |
+| NexHEN | `/data/nexHEN/plugins` | `/data/nexHEN/plugins.ini` | `/data/nexHEN/payloads` |
+| ps4HEN | `/data/hen/plugins` | `/data/hen/plugins.ini` | Not applicable |
+
+The game plugin is `ps4_ambient_light.prx`; the optional Shell feed files are
+`/data/ps4-ambilight/ps4_shell_feed.prx` and `ps4-ambilight.bin` in the payload directory above.
 
 Copy `plugin/config/ps4_ambient_light.ini` to `/data/ps4-ambilight/ps4_ambient_light.ini` on the console (or
 edit it live from the companion app) and set `wled_host` and `wled_port` to your WLED controller,
@@ -494,7 +541,7 @@ need a debug build or a network capture. It is **off by default**.
    ```
 
 2. Start the game and play for a minute.
-3. Copy `/data/ps4-ambilight/ps4_ambient_report_<TITLEID>.txt` off the console (GoldHEN's FTP server works).
+3. Copy `/data/ps4-ambilight/ps4_ambient_report_<TITLEID>.txt` off the console (using an FTP server available on your HEN).
 4. Open a [Game report](../../issues/new?template=title-report.yml), say whether it works, the
    strip stays dark, or the game crashed, and paste the file in.
 
@@ -507,7 +554,7 @@ that is worth saying in the report. Each line is explained in
 
 ## How it works
 
-Two programs: a GoldHEN plugin that does the real-time work inside the game's process, and a
+Two programs: an independent game plugin that does the real-time work inside the game's process, and a
 companion app for setup and testing. [`docs/architecture.md`](docs/architecture.md) covers why
 it's split that way.
 
@@ -559,44 +606,15 @@ and [CI and releases](docs/development/ci-and-releases.md).
 
 ## Building the plugin
 
-Requires the standard GoldHEN plugin toolchain:
+Requires OpenOrbis PS4 Toolchain (`OO_PS4_TOOLCHAIN`), clang, lld, make and Python 3. No GoldHEN SDK is required.
 
-- [OpenOrbis PS4 Toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain) (`OO_PS4_TOOLCHAIN`)
-- [GoldHEN SDK](https://github.com/GoldHEN/GoldHEN_Plugins_SDK) (`GOLDHEN_SDK`): headers and
-  `libGoldHEN_Hook.a`, **with [`patches/goldhen-sdk-detour64-fix.patch`](patches/goldhen-sdk-detour64-fix.patch)
-  applied**. Without that patch, hooking crashes or silently does nothing on real hardware.
-
-```
-git clone https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git
-cd GoldHEN_Plugins_SDK
-patch -p1 < /path/to/PS4-Ambilight/patches/goldhen-sdk-detour64-fix.patch
+```sh
 make
+make -C shell-feed
+python3 tools/sync_bundled_plugin.py build/game/ps4_ambient_light.prx
 ```
 
-Then point `GOLDHEN_SDK` at that directory and build the plugin as usual:
-
-```
-cd plugin
-make
-```
-
-`make DEBUG=1` builds the debug variant with the telemetry probes compiled in.
-
-Output lands in `bin/plugins/` (created next to this repo root). CI applies this same patch to a
-fresh SDK checkout before every build (see `.github/workflows/CI.yml`), so a tagged release is
-always built against the patched SDK. A local build only gets those same fixes if you patch your
-own `GOLDHEN_SDK` copy too.
-
-`shell-feed/` builds the same way, against the same patched SDK:
-
-```
-cd shell-feed
-make
-```
-
-It lands in the same `bin/plugins/` folder, alongside `ps4_ambient_light.prx`, as its own
-`ps4_shell_feed.prx`. See [`shell-feed/README.md`](shell-feed/README.md) for what this module
-is, its provenance, and its current build/hardware status.
+Outputs: `build/game/ps4_ambient_light.prx` and `shell-feed/build/ps4_shell_feed.prx`. `DEBUG=1` adds debug symbols and uses separate output directories; debug builds enable diagnostic functionality; release builds omit debug-only flags. CI builds the same sources and embeds the fresh game PRX in the companion package.
 
 ## Building the companion app
 
@@ -609,22 +627,22 @@ testing the installer against a local server instead of a GitHub release.
 
 ```
 PS4-Ambilight/
-├── plugin/            # the GoldHEN plugin itself (runs on the PS4, hooks the video-out path)
-│   ├── source/          # main.c + 13 supporting modules (gamma, network, tiling, hooks, report, ...)
+├── plugin/            # the independent game plugin (runs on the PS4, hooks the video-out path)
+│   ├── source/          # main.c + supporting modules (gamma, network, tiling, hooks, report, ...)
 │   ├── include/         # ambient_internal.h, config.h and the other headers
 │   ├── config/          # default ps4_ambient_light.ini
 │   └── Makefile
-├── common/             # plugin_common.{h,c}: shared GoldHEN plugin helpers this build needs
+├── common/             # plugin_common.{h,c}: shared cross-HEN helpers this build needs
 ├── shell-feed/         # optional second plugin: lights the strip from the PS4's own screens
 ├── payloads/           # shipped ps4-ambilight.bin + checksum (loader source stays in a separate repo)
 ├── companion-app/      # standalone PS4 homebrew app: on-console settings UI + live preview
 │   ├── source/, include/, assets/, sce_sys/, sce_module/
-│   ├── tests/           # isolated unit tests for settings, pipeline, layout and the shell feed logic
 │   └── tools/           # ui_preview (Home, Set up and Help to PNG on a PC), ui_scroll_check (cached scroll layer vs direct render)
 ├── tools/               # PC-side Python/C helper scripts for capture, verification and
 │                        # serve_local_release.py (a local stand-in for a GitHub release)
 ├── docs/                # architecture, history, release notes, debugging write-ups, dev notes
-├── patches/             # GoldHEN SDK fix the plugin needs to build (see above)
+├── crt/                 # independent PRX startup
+├── third_party/         # instruction decoder and licence
 ├── .github/             # CI workflow and the Game report issue form
 ├── CHANGELOG.md
 ├── LICENSE
@@ -659,9 +677,7 @@ PS4 Ambilight is free and open source. If it's useful to you and you'd like to h
 
 ## Credits
 
-Built on top of [GoldHEN](https://github.com/GoldHEN/GoldHEN) and its
-[plugin SDK](https://github.com/GoldHEN/GoldHEN_SDK); `common/plugin_common.{h,c}` is vendored
-from the [GoldHEN Plugins Repository](https://github.com/GoldHEN/GoldHEN_Plugins_Repository).
+Originally developed with [GoldHEN](https://github.com/GoldHEN/GoldHEN) and its [plugin SDK](https://github.com/GoldHEN/GoldHEN_SDK). The current independent implementation uses OpenOrbis and the [MinHook HDE64 decoder](third_party/minhook-hde64/README.md).
 The companion app's Help-screen QR code is generated with
 [Project Nayuki's QR Code generator library](https://github.com/nayuki/QR-Code-generator)
 (`companion-app/source/qrcodegen.c`, vendored unmodified, MIT license).

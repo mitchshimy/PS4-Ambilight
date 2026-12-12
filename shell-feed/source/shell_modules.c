@@ -57,7 +57,7 @@ void list_modules_api(void)
     OrbisKernelModule handles[256] = {0};
     size_t numModules = 0;
     s32 ret = sceKernelGetModuleList(handles, sizeof(handles), &numModules);
-    printf(TAG " sceKernelGetModuleList ret=0x%x count=%d (v2 returned 1)\n",
+    shell_diag(" sceKernelGetModuleList ret=0x%x count=%d (v2 returned 1)\n",
            (unsigned)ret, (int)numModules);
 }
 
@@ -69,7 +69,7 @@ struct ScanResult scan_and_discover(const char *phase)
     struct ScanResult r = {0};
     r.hPiglet = r.hScreenShot = r.hVideoRecording = r.hMono = r.hVideoOut = r.hGnm = -1;
     int missRun = 0, h;
-    printf(TAG " scan %s: handles 0..%d unconditionally, then until %d consecutive misses (cap %d), single consolidated pass\n",
+    shell_diag(" scan %s: handles 0..%d unconditionally, then until %d consecutive misses (cap %d), single consolidated pass\n",
            phase, SCAN_START_CAP, SCAN_MISS_RUN, SCAN_HARD_CAP);
     for (h = 0; h <= SCAN_HARD_CAP; h++) {
         usleep(SCAN_YIELD_USEC); // yield once per handle -- HANDOFF 7.12, unchanged in v8
@@ -97,13 +97,13 @@ struct ScanResult scan_and_discover(const char *phase)
             if (r.gnmCount < MAX_GNM_MODS) r.gnmHandles[r.gnmCount] = h;
             r.gnmCount++;
             if (r.hGnm < 0) r.hGnm = h;
-            printf(TAG "   [%s] gnmdriver candidate: handle=%d name=%s\n", phase, h, info.name);
+            shell_diag("   [%s] gnmdriver candidate: handle=%d name=%s\n", phase, h, info.name);
         }
         if (name_exact_ci(info.name, "libscescreenshot.sprx")) r.hScreenShot = h;
         if (name_exact_ci(info.name, "libscevideorecording.sprx")) r.hVideoRecording = h;
         if (name_has_ci(info.name, "mono")) {
             if (r.monoMatchCount < MAX_MONO_LOG_LINES)
-                printf(TAG "   [%s] mono match: handle=%d name=%s\n", phase, h, info.name);
+                shell_diag("   [%s] mono match: handle=%d name=%s\n", phase, h, info.name);
             r.monoMatchCount++;
             int isSgen = name_has_ci(info.name, "monosgen");
             // Prefer a "monosgen" match (the confirmed real runtime, 7.15) over any earlier non-sgen match (e.g....
@@ -114,14 +114,14 @@ struct ScanResult scan_and_discover(const char *phase)
             }
         }
 
-        printf(TAG "   [%s] handle=%d name=%s base=%p%s\n", phase, h, info.name,
+        shell_diag("   [%s] handle=%d name=%s base=%p%s\n", phase, h, info.name,
                (void *)info.segmentInfo[0].address, g ? "  <-- graphics?" : "");
     }
     if (h > SCAN_HARD_CAP) r.hitCap = 1;
-    printf(TAG " scan %s: stopped at h=%d (%s), %d handles answered, highest valid=%d\n",
+    shell_diag(" scan %s: stopped at h=%d (%s), %d handles answered, highest valid=%d\n",
            phase, h, r.hitCap ? "HIT HARD CAP, list may extend further" : "miss-run complete, list likely ended",
            r.found, r.highestValid);
-    printf(TAG " scan %s summary: VideoOut.handle=%d Gnm.handle=%d | Gnm=%d VideoOut=%d Piglet=%d(handle=%d) ScreenShot=handle=%d VideoRecording=handle=%d Mono=handle=%d(sgen=%d, %d total match%s)\n",
+    shell_diag(" scan %s summary: VideoOut.handle=%d Gnm.handle=%d | Gnm=%d VideoOut=%d Piglet=%d(handle=%d) ScreenShot=handle=%d VideoRecording=handle=%d Mono=handle=%d(sgen=%d, %d total match%s)\n",
            phase, r.hVideoOut, r.hGnm, (r.flags & 1) ? 1 : 0, (r.flags & 2) ? 1 : 0, (r.flags & 4) ? 1 : 0, r.hPiglet,
            r.hScreenShot, r.hVideoRecording, r.hMono, r.monoPrimaryIsSgen, r.monoMatchCount,
            r.monoMatchCount == 1 ? "" : "es");
@@ -132,11 +132,11 @@ void *resolve(int32_t handle, const char *lib, const char *sym)
 {
     void *addr = NULL;
     if (handle == 0) {
-        printf(TAG " %s: handle 0, skipping %s\n", lib, sym);
+        shell_diag(" %s: handle 0, skipping %s\n", lib, sym);
         return NULL;
     }
     int ret = sys_dynlib_dlsym(handle, sym, &addr);
-    printf(TAG " %s : %s -> %p ret=0x%x firstbyte=%d%s\n", lib, sym, addr,
+    shell_diag(" %s : %s -> %p ret=0x%x firstbyte=%d%s\n", lib, sym, addr,
            (unsigned)ret, first_byte(addr), (first_byte(addr) == 0xE9) ? " (jmp stub)" : "");
     return addr;
 }

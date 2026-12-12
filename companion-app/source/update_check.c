@@ -1,3 +1,4 @@
+#include "bundled_plugin_hash.h"
 // The background update check, split out of main.c: the worker thread that asks the update source...
 // More: docs/code-comments.md (companion-app/source/update_check.c:1)
 
@@ -46,7 +47,7 @@ static bool check_for_plugin_update(void)
 {
     char hex[SHA256_HEX_SIZE];
     return !sha256_hex_of_file(PLUGIN_PRX_PATH, hex, sizeof(hex)) ||
-        !sha256_hex_matches(hex, "17de8232caf408e4bcd01c5bcb8aa2ac8d73483c33e8b346408388f36737d8a9");
+        !sha256_hex_matches(hex, BUNDLED_PLUGIN_SHA256);
 }
 
 // Same question as check_for_plugin_update(), for one of the two shell feed files: is what is on disk...
@@ -261,3 +262,5 @@ void poll_background_update_check(void)
 }
 
 const char *app_update_version(void) { return g_appUpdateVersion; }
+
+bool update_check_busy(void) { return g_updateCheckStarted; }

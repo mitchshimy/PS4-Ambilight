@@ -55,7 +55,7 @@ hen_result hen_detect(int net_ready){
 
 hen_kind active_hen = HEN_UNKNOWN;
 
-int hen_ipc_request(const unsigned char *req,size_t len,char *msg,size_t cap) {
+int hen_ipc_request_value(const unsigned char *req,size_t len,char expected,char *msg,size_t cap) {
  if(cap) msg[0]=0;
  if(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET)<0) return 0;
  int own=sceNetInit()==0;
@@ -70,7 +70,11 @@ int hen_ipc_request(const unsigned char *req,size_t len,char *msg,size_t cap) {
  for(int i=0;i<100&&sent<len;i++){r=sceNetSend(s,req+sent,len-sent,0);if(r>0)sent+=r;else if((uint32_t)r!=0x80410123u)break;else sceKernelUsleep(50000);}
  if(sent!=len||sceNetShutdown(s,SHUT_WR)!=0)goto close;
  for(int i=0;i<200&&total<sizeof buf;i++){r=sceNetRecv(s,buf+total,sizeof buf-total,0);if(r>0)total+=r;else if(r==0){eof=1;break;}else if((uint32_t)r!=0x80410123u)break;else sceKernelUsleep(50000);}
- if(eof&&total>=4){ok=!memcmp(buf,"\0\0\0\0",4)&&total==5&&buf[4]=='1';if(!ok&&cap)snprintf(msg,cap,"NexHEN: %.*s",(int)(total-4),buf+4);}
+ if(eof&&total>=4){ok=!memcmp(buf,"\0\0\0\0",4)&&(expected==0 || (total==5&&buf[4]==expected));if(cap)snprintf(msg,cap,"NexHEN: %.*s",(int)(total-4),buf+4);}
  close:sceNetSocketClose(s);
  finish:if(own)sceNetTerm();return ok;
+}
+
+int hen_ipc_request(const unsigned char *req,size_t len,char *msg,size_t cap) {
+ return hen_ipc_request_value(req,len,'1',msg,cap);
 }

@@ -9,6 +9,8 @@
 #include <orbis/libkernel.h>
 
 #include "app_download.h"
+#include "notify.h"
+#include "hen_detect.h"
 #include "app_paths.h"
 #include "app_state.h"
 #include "app_update.h"
@@ -17,24 +19,36 @@
 #include "sha256.h"
 #include "update_check.h"
 
-// Removes our own earlier packages, by name (nothing else in the folder is touched): every version up to this one,
-// the unversioned name earlier builds used, and a part file left by an interrupted download.
-static void remove_old_app_packages(int major, int minor)
+// Removes our own earlier packages, by name (nothing else in the folder is touched): every supported version strictly older than this one,
+// the unversioned name earlier builds used, and the legacy unversioned package.
+static void remove_old_app_packages(const char *dir, int major, int minor)
 {
     char p[96];
     for (int ma = 1; ma <= major && ma <= 20; ma++)
-        for (int mi = 0; mi <= (ma == major ? minor : 99); mi++)
-            if (app_pkg_saved_path(ma, mi, p, sizeof(p))) sceKernelUnlink(p);
-    sceKernelUnlink(APP_PKG_LEGACY_PATH);
-    sceKernelUnlink(APP_PKG_PART_PATH);
+        for (int mi = 0; mi <= 99 && (ma < major || mi < minor); mi++)
+            if (app_pkg_saved_path_in(dir, ma, mi, p, sizeof(p))) sceKernelUnlink(p);
+    snprintf(p, sizeof(p), "%s/%s", dir, APP_PKG_ASSET_NAME); sceKernelUnlink(p);
+}
+
+static bool package_identity(const char *path)
+{
+    unsigned char h[0x64];
+    int32_t fd = sceKernelOpen(path, 0, 0);
+    if (fd < 0) return false;
+    ssize_t n = sceKernelRead(fd, h, sizeof(h));
+    sceKernelClose(fd);
+    return n == sizeof(h) && !memcmp(h, "\x7f" "CNT", 4) &&
+        !memcmp(h + 0x40, "IV0000-SHMY00091_00-PS4AMBILIGHT0000", 36);
 }
 
 void do_app_update_download(void)
 {
-    if (!app_update_version()[0]) return;
+    if (!app_update_version()[0] || g_state.appPkgPath[0]) return;
     int major, minor;
-    char target[96];
-    if (!app_version_parse(app_update_version(), &major, &minor) || !app_pkg_saved_path(major, minor, target, sizeof(target))) {
+    char target[96], part[96], msg[160];
+    const char *dir = active_hen == HEN_NEXHEN ? APP_NEX_PKG_DIR : APP_PKG_DIR;
+    snprintf(part, sizeof(part), "%s/%s.part", dir, APP_PKG_ASSET_NAME);
+    if (!app_version_parse(app_update_version(), &major, &minor) || !app_pkg_saved_path_in(dir, major, minor, target, sizeof(target))) {
         set_status("App download failed: the new version number isn't usable.", true);
         return;
     }
@@ -53,16 +67,14 @@ void do_app_update_download(void)
         return;
     }
 
-    // The installer lists only /data/pkg, so make it when it is missing (this fails harmlessly when it exists).
-    APP_MKDIR(APP_PKG_DIR);
-    // One of our packages at a time: clear the older ones so the installer's list shows only the new one.
-    remove_old_app_packages(major, minor);
+    // Create the selected HEN package directory if missing.
+    APP_MKDIR(dir);
     g_state.appPkgPath[0] = '\0';
 
-    const char *part = APP_PKG_PART_PATH;
     int32_t probe = sceKernelOpen(part, ORBIS_O_CREAT_TRUNC_WRONLY, 0777);
     if (probe < 0) {
-        set_status("App download failed: couldn't create " APP_PKG_DIR " to save it in.", true);
+        snprintf(msg, sizeof(msg), "App download failed: could not write to %s.", dir);
+        set_status(msg, true);
         return;
     }
     sceKernelClose(probe);
@@ -92,6 +104,12 @@ void do_app_update_download(void)
         return;
     }
 
+    if (!package_identity(part)) {
+        sceKernelUnlink(part);
+        set_status("App download failed: wrong package identity.", true);
+        return;
+    }
+
     // Flush the file, then rename it into place, so the installer never sees a half-written package.
     int32_t fd = sceKernelOpen(part, 0, 0777);
     if (fd >= 0) { fsync(fd); sceKernelClose(fd); }
@@ -101,7 +119,11 @@ void do_app_update_download(void)
         return;
     }
 
+    // Only remove older packages once the verified replacement is safely published.
+    remove_old_app_packages(dir, major, minor);
     snprintf(g_state.appPkgPath, sizeof(g_state.appPkgPath), "%s", target);
-    set_status("App update downloaded. Install it from GoldHEN > Debug Settings > Package Installer.", false);
+    snprintf(msg, sizeof(msg), "App update downloaded and verified in %s. Install manually.", dir);
+    set_status(msg, false);
+    app_notify(true, "PS4 Ambilight update ready in %s. Install manually using your HEN package installer.", dir);
     g_dirty = true;
 }

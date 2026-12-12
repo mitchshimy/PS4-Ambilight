@@ -1,3 +1,5 @@
+> Historical development reference: some paths, test fixtures and SDK details describe earlier builds. For the current build use [CI and releases](ci-and-releases.md) and [multi-HEN integration](multi-hen-integration.md).
+
 # Orbis and GoldHEN gotchas
 
 Things that behaved differently on the console than on a PC or in the docs, each
@@ -26,11 +28,11 @@ lazily and only if a title uses PQ. The LUT was checked bit for bit against the 
 computation for all 1024 codes, so it is caching, not an approximation.
 
 **Don't call `printf` from hook code.** The stock GoldHEN SDK defines `klog` as
-`printf`. That's an unsafe context, so the SDK patch makes it a no-op. See
-[ci-and-releases](ci-and-releases.md#the-goldhen-sdk-patch).
+`printf`. That's an unsafe context, so the SDK patch makes it a no-op. That patch is historical; the current independent build does not use the SDK. See
+[ci-and-releases](ci-and-releases.md).
 
 **GoldHEN loads your plugin into every process.** Including your own homebrew, see
-[architecture](../architecture.md#goldhen-loads-the-plugin-into-the-app-too).
+[architecture](../architecture.md).
 
 **Flip hooks run at submit time.** [buffer-selection](../debugging/buffer-selection.md).
 

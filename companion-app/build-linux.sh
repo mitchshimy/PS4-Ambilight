@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 : "${OO_PS4_TOOLCHAIN:?Set OpenOrbis path}"
 t=$OO_PS4_TOOLCHAIN
+make -C ..
+python3 ../tools/sync_bundled_plugin.py ../build/game/ps4_ambient_light.prx
 mkdir -p build-linux
 for f in source/*.c; do clang --target=x86_64-pc-freebsd12-elf ${AMB_BUILD_FLAGS:-} -O2 -fPIC -funwind-tables -I"$t/include" -I"$t/include/freetype" -I"$t/include/freetype2" -Iinclude -c "$f" -o "build-linux/$(basename "$f" .c).o"; done
 ld.lld -m elf_x86_64 -pie --script "$t/link.x" --eh-frame-hdr -o build-linux/app.elf -L"$t/lib" -lc -lkernel -lc++ -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lSDL2 -lSceNet -lSceSsl -lSceHttp -lSceCommonDialog -lSceImeDialog -lSceMsgDialog -lSceSystemService "$t/lib/crt1.o" build-linux/*.o

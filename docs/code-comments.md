@@ -224,11 +224,10 @@ Original (lines 69-76):
 # Upstream's 64-bit detour path has real bugs (wrong instruction
 # size, wrong jump-write variant, and a non-executable malloc'd
 # trampoline that either crashes or gets silently blocked under
-# DEP/W^X) -- see patches/goldhen-sdk-detour64-fix.patch's own
-# header for the full breakdown of each hunk. Applying this is
-# what makes the SDK checkout above match what was actually
-# tested crash-free on hardware; without it, this job would
-# silently build against upstream's broken version every time.
+# DEP/W^X). Applying the former SDK patch made the checkout match
+# the version tested crash-free on hardware. The patch and SDK
+# build dependency were removed when the independent plugin
+# replaced the SDK-based build.
 ```
 
 ### .github/workflows/CI.yml:84

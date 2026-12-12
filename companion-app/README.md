@@ -1,3 +1,5 @@
+> v1.04 supports GoldHEN, NexHEN and ps4HEN. The bundled game plugin is installed for the active HEN. Shell Feed is supported on GoldHEN and NexHEN only; GoldHEN requires manual BinLoader activation, while NexHEN supports app-assisted activation. Older GoldHEN-specific details below apply only to GoldHEN.
+
 # ps4_ambient_light Companion App
 
 A standalone PS4 homebrew application (not a GoldHEN plugin) for
@@ -71,7 +73,8 @@ default and the app does nothing shell-related while it is off.
   `/data/payloads` (created with `sceKernelMkdir`). **Autoload at boot** edits
   GoldHEN's payload AutoRun list in place (`payload_ini.h`): one line is added
   or flipped between `= 1` and `= 0`, and every other line, comment and line
-  ending is kept. It is a `ui`-section row, so it never reaches this app's own
+  ending is kept. On NexHEN the same row uses the native SET_PAYLOAD IPC command,
+  with registry readback; enabling also attempts an immediate launch. It is a `ui`-section row, so it never reaches this app's own
   ini. Pressing it while it can't be turned on puts a hint in the save bar
   (`UiState.settingsHint`), because only Home draws the status line.
   **Launch Ambilight payload** (the `shell_run_now` action, also a `ui` row) sends
@@ -127,14 +130,37 @@ default and the app does nothing shell-related while it is off.
 
 ## Building
 
-Needs `OO_PS4_TOOLCHAIN` set up per OpenOrbis's normal setup, run from
-inside this folder:
+Needs `OO_PS4_TOOLCHAIN` set up per OpenOrbis's normal setup. From the repository root, build and refresh the bundled game plugin first:
 
-```
-build.bat <intermediate_dir> ps4_ambient_light_companion <output_dir>
+```sh
+make
+python3 tools/sync_bundled_plugin.py build/game/ps4_ambient_light.prx
+bash companion-app/build-linux.sh
 ```
 
-The PC tests build with plain `gcc`, see `docs/development/testing.md`.
+### Windows (native CMD / Visual Studio)
+
+Install the OpenOrbis Windows toolchain, LLVM (`clang.exe` and `ld.lld.exe`), Python 3
+(`python` on PATH), and Git. Use a full Git checkout (or repository archive
+including `.git`) so the build can generate the plugin's commit identity.
+From Command Prompt, adjust the SDK path to your installation:
+
+```bat
+set "OO_PS4_TOOLCHAIN=E:\OpenOrbis"
+cd companion-app
+build.bat x64\Debug ps4_ambient_light_companion x64\Debug
+```
+
+The script builds the release game PRX using native Windows tools, copies it
+into `assets/ps4_ambient_light.prx`, and generates
+`include/bundled_plugin_hash.h` from those exact bytes before compiling the app.
+Both generated files remain Git-ignored. The intermediate directory name does
+not select a debug game plugin. The PKG is produced in `companion-app/`.
+Shell Feed files remain separate downloads, as in the Linux and CI builds.
+The script stops on a failed build step; do not install an older PKG left over
+from a failed invocation.
+
+Host tests are local-only and intentionally excluded from Git and CI. See [testing notes](../docs/development/testing.md).
 `tools/ui_preview.sh` renders Home, Set up and Help to PNG with the app's real
 UI code, for checking a layout change without a console. `tools/ui_scroll_check.sh` checks the cached
 scroll layer against the direct render and times both.

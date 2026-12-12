@@ -128,7 +128,7 @@ void *ambient_sample_thread(void *args)
     uint32_t migrationCount = 0;
 #endif
 
-    for (;;) {
+    while (!ambient_workers_stopping()) {
         // Needed unconditionally now, not just under TIMING_ENABLED --
         // the config-reload check below also uses real elapsed time.
         uint64_t t0 = sceKernelGetProcessTimeCounter();

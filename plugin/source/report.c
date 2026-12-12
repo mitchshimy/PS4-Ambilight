@@ -118,7 +118,7 @@ void *ambient_report_thread(void *args)
 {
     (void)args;
     static ReportRunState rs;            // static: zero-initialized, off the stack
-    for (;;) {
+    while (!ambient_workers_stopping()) {
         ambient_report_tick(&rs);
         capture_file_tick(rs.uptimeSecs);   // v4.0.1: debug builds, [dev] capture_file=1 only; a no-op otherwise
         // v4.0.1: after the limit the tick stops for good, so a single bad moment on the disk early in a launch

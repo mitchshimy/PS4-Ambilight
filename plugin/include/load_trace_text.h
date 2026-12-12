@@ -7,7 +7,7 @@
 //
 // It exists because "no report file" could not be told apart from "the plugin was never loaded" or "the
 // plugin stopped early in plugin_load". Every step of plugin_load leaves a line, so the last line says
-// where it stopped, and no line for a title at all means GoldHEN never loaded the plugin into it.
+// where it stopped, and no line for a title at all means the loader never reached plugin_load for it.
 #ifndef LOAD_TRACE_TEXT_H
 #define LOAD_TRACE_TEXT_H
 
@@ -195,16 +195,16 @@ static inline void lt_event_notice_text(char *out, size_t cap, LtEvent ev, const
     lt_clean_id(tag, sizeof(tag), titleId);
     switch (ev) {
     case LT_EV_RUNNING:
-        snprintf(out, cap, "diag: %s is being captured (format 0x%08x).", tag, (unsigned)c->activeFormat);
+        snprintf(out, cap, "Ambilight: %s is being captured (format 0x%08x).", tag, (unsigned)c->activeFormat);
         break;
     case LT_EV_NO_REGISTER:
-        snprintf(out, cap, "diag: %s is hooked but never registered a screen buffer in %d s.", tag, LT_WAIT_SECS);
+        snprintf(out, cap, "Ambilight: %s is hooked but never registered a screen buffer in %d s.", tag, LT_WAIT_SECS);
         break;
     case LT_EV_NO_FLIPS:
-        snprintf(out, cap, "diag: %s registered buffers but no frames are flipping.", tag);
+        snprintf(out, cap, "Ambilight: %s registered buffers but no frames are flipping.", tag);
         break;
     case LT_EV_NO_SAMPLER:
-        snprintf(out, cap, "diag: %s is flipping frames but the sampler has not started.", tag);
+        snprintf(out, cap, "Ambilight: %s is flipping frames but the sampler has not started.", tag);
         break;
     default:
         if (cap > 0) out[0] = '\0';

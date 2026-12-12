@@ -1,7 +1,9 @@
 # Multi-HEN integration
 
-The independent cross-HEN source is in `nexhen-port/`; legacy GoldHEN source remains in `plugin/` and `shell-feed/` for regression comparison. Release CI uses the archived console-tested independent PRXs, and separately builds independent sources. The companion embeds the same game PRX with its pinned SHA-256. Debug artifacts remain legacy GoldHEN builds. Do not load both game plugins.
+The independent implementation is now the only active game and Shell Feed source, in `plugin/` and `shell-feed/`. Shared helpers, startup and decoder live in `common/`, `crt/` and `third_party/`. Legacy code remains in Git history only. No GoldHEN SDK is needed.
 
-NexHEN can activate BinLoader from the app; GoldHEN requires manual activation with a native notification. ps4HEN has no supported BinLoader path. See the archived validation notes for prior hardware results, not validation of this integration candidate.
+NexHEN can activate BinLoader from the app; GoldHEN requires manual activation with a native notification. ps4HEN has no supported BinLoader path. Missing dependencies remain visible to users. The companion remains v1.04.
 
-Build independent sources with `make -C nexhen-port` and `make -C nexhen-port/shell-feed`; set OO_PS4_TOOLCHAIN first. Build app with `bash companion-app/build-linux.sh`. Final console regression is required before publishing.
+Run `make`, `make -C shell-feed` and `python3 tools/sync_bundled_plugin.py build/game/ps4_ambient_light.prx` before building the app with `bash companion-app/build-linux.sh`. CI downloads the fresh game build and regenerates the embedded checksum. Debug builds enable diagnostic flags and symbols; release builds omit debug-only flags. Host tests are local-only.
+
+Prior hardware results are not new validation of this build. See [v1.09 validation](V1.09_CONSOLE_VALIDATION.md) and [Shell Feed validation](v1.11-shell-feed-validation.md). Final console regression, including PS4 Pro, is required before publishing. Older technical notes may describe historical implementations.

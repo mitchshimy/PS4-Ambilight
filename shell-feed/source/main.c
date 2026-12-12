@@ -35,32 +35,33 @@ static volatile int      g_statusCallDone = 0;     // [v11] one-shot latch
 
 s32 attr_module_hidden module_start(s64 argc, const void *args)
 {
-    printf(TAG " ---- begin v24 compositor hooks + sampler (pid %d) ----\n", (int)getpid());
+    shell_diag("MODULE_START_ENTER");
+    shell_diag(" ---- begin v24 compositor hooks + sampler (pid %d) ----\n", (int)getpid());
     // One line that says exactly which build this is, so a capture can prove what was running. It is the
     // HEAD at make time: uncommitted edits in the working tree are not reflected in the hash.
-    printf(TAG " BUILD: commit=%s branch=%s num=%d built=%s %s\n", GIT_COMMIT, GIT_VER, (int)GIT_NUM, BUILD_DATE, BUILD_TYPE);
+    shell_diag(" BUILD: commit=%s branch=%s num=%d built=%s %s\n", GIT_COMMIT, GIT_VER, (int)GIT_NUM, BUILD_DATE, BUILD_TYPE);
 
     shell_gates_log(); // [v24] one line per compile-time gate
 
     // 1. Who are we? Hooks are installed only in the compositor.
-    struct proc_info procInfo = {0};
-    int rc = sys_sdk_proc_info(&procInfo);
-    printf(TAG " sys_sdk_proc_info rc=%d pid=%d name=%s titleid=%s\n",
-           rc, (int)procInfo.pid, procInfo.name, procInfo.titleid);
-    int isCompositor = name_has_ci(procInfo.name, "gnmcompositor") && name_has_ci(procInfo.titleid, "npxs20976");
-    printf(TAG " expected target: name containing \"GnmCompositor\", titleid NPXS20976%s\n",
-           isCompositor ? " -- MATCHES" : " -- DOES NOT MATCH, we are somewhere else");
+    AmbientProcessInfo procInfo = {0};
+    shell_diag("PROCESS_INFO_BEGIN");
+    int rc = ambient_get_process_info(&procInfo);
+    shell_diag(" independent process info rc=%d pid=%d titleid=%s\n", rc, procInfo.pid, procInfo.titleid);
+    int isCompositor = rc == 0 && strcmp(procInfo.titleid, "NPXS20976") == 0;
     int mayHook = isCompositor || ALLOW_ANY_PROCESS;
     if (!mayHook)
-        printf(TAG " not the compositor: this run is passive (census + resolve only); NO hooks will be installed.\n");
+        shell_diag(" not the compositor: this run is passive (census + resolve only); NO hooks will be installed.\n");
 
     // 2. ONE scan; nothing is loaded.
+    shell_diag("CENSUS_BEGIN");
     list_modules_api();
     struct ScanResult s = scan_and_discover("census");
-    printf(TAG " census: %d modules answered%s; gnmdriver modules: %d\n",
+    shell_diag(" census: %d modules answered%s; gnmdriver modules: %d\n",
            s.found, s.hitCap ? ", HIT HARD CAP" : "", s.gnmCount);
 
     // 3. Resolve. VideoOut for the hooks; Gnm candidates for the record only.
+    shell_diag("RESOLVE_BEGIN videoout=%d", s.hVideoOut);
     void *pReg  = resolve(s.hVideoOut, "libSceVideoOut.sprx", "sceVideoOutRegisterBuffers");
     void *pFlip = resolve(s.hVideoOut, "libSceVideoOut.sprx", "sceVideoOutSubmitFlip");
     // [v11] resolve-only, always -- no risk, confirms the symbols exist and
@@ -77,21 +78,22 @@ s32 attr_module_hidden module_start(s64 argc, const void *args)
         if (g1 != NULL || g2 != NULL) gnmAnyFlip = 1;
         (void)g3; (void)g4;
     }
-    printf(TAG " VERDICT-INPUTS: videoout_resident=%d gnm_modules=%d reg=%d flip=%d gnm_public_flip_names_resolve=%d\n",
+    shell_diag(" VERDICT-INPUTS: videoout_resident=%d gnm_modules=%d reg=%d flip=%d gnm_public_flip_names_resolve=%d\n",
            s.hVideoOut >= 0, s.gnmCount, pReg != NULL, pFlip != NULL, gnmAnyFlip);
 
     if (!mayHook) {
-        printf(TAG " module_start done (passive).\n");
+        shell_diag(" module_start done (passive).\n");
         return 0;
     }
 
     // 4. Hooks, each with a before/after byte check (shell_hooks.c).
     int patchedReg = 0, patchedFlip = 0;
+    shell_diag("HOOK_INSTALL_BEGIN reg=%p flip=%p", pReg, pFlip);
     shell_hooks_install(pReg, pFlip, &patchedReg, &patchedFlip);
 
-    printf(TAG " patch summary: register=%d flip=%d\n", patchedReg, patchedFlip);
+    shell_diag(" patch summary: register=%d flip=%d\n", patchedReg, patchedFlip);
     if (!patchedReg && !patchedFlip) {
-        printf(TAG " no hook was installed: nothing to count, no reporter started. Zero counts would mean nothing here.\n");
+        shell_diag(" no hook was installed: nothing to count, no reporter started. Zero counts would mean nothing here.\n");
         return 0;
     }
 
@@ -100,17 +102,19 @@ s32 attr_module_hidden module_start(s64 argc, const void *args)
 #endif
 
     OrbisPthread thread;
-    scePthreadCreate(&thread, NULL, probe_thread, NULL, "shell_probe_thr");
+    int thread_rc = scePthreadCreate(&thread, NULL, probe_thread, NULL, "shell_probe_thr");
+    shell_diag("PROBE_THREAD_CREATE rc=%d", thread_rc);
 #if SHELL_REPORT_FILE
     {   // [v24] the report thread: idle until [compat] report_file=1
         OrbisPthread rthread;
-        scePthreadCreate(&rthread, NULL, shell_report_thread, NULL, "shell_report_thr");
+        int report_rc = scePthreadCreate(&rthread, NULL, shell_report_thread, NULL, "shell_report_thr");
+        shell_diag("REPORT_THREAD_CREATE rc=%d", report_rc);
     }
 #else
-    printf(TAG " report thread: compiled out (SHELL_REPORT_FILE=0)\n");
+    shell_diag(" report thread: compiled out (SHELL_REPORT_FILE=0)\n");
 #endif
 
-    printf(TAG " module_start done, reporter thread running\n");
+    shell_diag(" module_start done, reporter thread running\n");
     return 0;
 }
 

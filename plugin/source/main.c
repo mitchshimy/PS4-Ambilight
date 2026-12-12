@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdarg.h>
 #include <stdlib.h> // v2.1.5: malloc/free, for ambient_get_real_config_size_and_hash's bounded read buffer -- not needed anywhere else in this TU before now
 #include <string.h>
 #include <sys/socket.h>
@@ -17,6 +18,7 @@
 #include <orbis/_types/video.h>
 
 #include "plugin_common.h"
+#include "ambient_dynlib.h"
 #include "config.h"
 #include "module_census.h"
 
@@ -42,36 +44,126 @@
 #include "plugin_common.h"
 #include "ambient_internal.h"
 #include "plugin_entry_alignment.h"
+#include "ambient_hook_ps4.h"
 #include "load_trace.h" // v4.0.1: the load log, a no-op unless [compat] report_file=1
+
+/* Lifecycle-only debug channel; no file writes or plugin locks. */
+static void lifecycle_trace(const char *fmt, ...)
+{
+    if (!g_reportEnabled) return;
+    char msg[256] = {0};
+    int prefix = snprintf(msg, sizeof(msg), "[AMBILIGHT-NEXHEN] pid=%d ", getpid());
+    if (prefix < 0 || (size_t)prefix >= sizeof(msg) - 2) return;
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg + prefix, sizeof(msg) - (size_t)prefix - 1, fmt, ap);
+    va_end(ap);
+    size_t len = strlen(msg);
+    msg[len++] = '\n';
+    msg[len] = '\0';
+    sceKernelDebugOutText(0, msg);
+}
+
+int g_ambient_stop_workers;
+static OrbisPthread worker_threads[5];
+static unsigned worker_mask;
+static bool relay_started;
+typedef struct { unsigned index; void *(*fn)(void *); } WorkerTrace;
+static WorkerTrace worker_trace[5];
+static void *traced_worker(void *arg)
+{
+    WorkerTrace *w = arg;
+    lifecycle_trace("WORKER_ENTER index=%u", w->index);
+    void *result = w->fn(NULL);
+    lifecycle_trace("WORKER_EXIT index=%u", w->index);
+    return result;
+}
+static int start_worker(unsigned i, void *(*fn)(void *), const char *name)
+{
+    worker_trace[i] = (WorkerTrace){i, fn};
+    lifecycle_trace("WORKER_CREATE_BEGIN index=%u", i);
+    int rc = scePthreadCreate(&worker_threads[i], NULL, traced_worker, &worker_trace[i], name);
+    lifecycle_trace("WORKER_CREATE_END index=%u rc=%d", i, rc);
+    if (!rc) worker_mask |= 1u << i;
+    return rc;
+}
+static int stop_workers(void)
+{
+    lifecycle_trace("WORKERS_STOP_REQUESTED mask=%x", worker_mask);
+    __atomic_store_n(&g_ambient_stop_workers, 1, __ATOMIC_RELEASE);
+    for (unsigned i = 0; i < 5; ++i) {
+        if (!(worker_mask & (1u << i))) continue;
+        lifecycle_trace("WORKER_JOIN_BEGIN index=%u", i);
+        int rc = scePthreadJoin(worker_threads[i], NULL);
+        lifecycle_trace("WORKER_JOIN_END index=%u rc=%d", i, rc);
+        if (rc) return rc;
+        worker_mask &= ~(1u << i);
+    }
+    lifecycle_trace("WORKERS_STOP_COMPLETE");
+    g_cfgWatcherRunning = 0;
+    return 0;
+}
+
+/* Process-lifetime installation provider: SDK exports do not establish instruction-pointer
+ * safety. Fresh game launch only; never use for hot unload. */
+static int suspended;
+static int launch_quiesce(void *ctx, void *p, size_t n) {
+    (void)ctx; (void)p; (void)n;
+    if (suspended) return -1;
+    scePthreadSuspendAll(); suspended = 1; return 0;
+}
+static void launch_resume(void *ctx) {
+    (void)ctx; if (suspended) { suspended = 0; scePthreadResumeAll(); }
+}
+static AmbientPs4HookContext hook_context = { .quiesce = launch_quiesce, .resume = launch_resume };
+static AmbientHookOps hook_ops;
+static AmbientHook *const hooks[] = {
+    &hook_sceVideoOutRegisterBuffersPtr, &hook_sceGnmSubmitAndFlipCommandBuffersPtr,
+    &hook_sceVideoOutSubmitFlipPtr, &hook_sceGnmSubmitAndFlipCommandBuffersForWorkloadPtr
+};
+static int live_attempted;
+static int install_one(unsigned i, void *target, void *replacement) {
+    if (!target) return -1;
+    lifecycle_trace("HOOK_INSTALL_BEGIN index=%u", i);
+    int rc = ambient_hook_install(hooks[i], &hook_ops, target, AMBIENT_HOOK_MAX_STOLEN, replacement);
+    lifecycle_trace("HOOK_INSTALL_END index=%u rc=%d installed=%d", i, rc, hooks[i]->installed);
+    load_trace_note("live hook %u: rc=%d installed=%d stolen=%u", i, rc, hooks[i]->installed, (unsigned)hooks[i]->plan.stolen_len);
+    return rc;
+}
 
 static __attribute__((noinline, used)) int32_t plugin_load_impl(int32_t argc, const char* argv[])
 {
+    if (live_attempted || worker_mask) {
+        load_trace_note("STOP: duplicate load refused; exit title first");
+        return -1;
+    }
     // Bail out before any hook or thread when running inside the companion app (SHMY00091): hooking its flips crashed
     // it with game tiling math. Keep the id in sync with companion-app/build.bat and CI.yml. [docs/code-comments.md]
-    struct proc_info procInfo = {0};
-    int procInfoRet = sys_sdk_proc_info(&procInfo);
+    AmbientProcessInfo procInfo = {0};
+    int procInfoRet = ambient_get_process_info(&procInfo);
     if (procInfoRet == 0 && strcmp(procInfo.titleid, "SHMY00091") == 0) {
         return 0;
     }
     // v3.8: the title picks the preset (see media_titles.h). Left empty if
-    // sys_sdk_proc_info failed, which just means no title matches.
+    // ambient_get_process_info failed, which just means no title matches.
     if (procInfo.titleid[0] != '\0') {
         strncpy(g_titleId, procInfo.titleid, sizeof(g_titleId) - 1);
         g_titleId[sizeof(g_titleId) - 1] = '\0';
     }
     // v4.0.1: the load log. Every step below leaves a line, so the last one says where plugin_load stopped; a title with
-    // no lines at all was never loaded by GoldHEN. Until the ini is read the lines wait in memory (report_file is not known yet).
-    load_trace_note("---- plugin_load entered: plugin %s build %.7s, proc_info %s (pid %d, name '%.39s', app version '%.5s')",
+    // no lines at all means the loader never reached this callback. Until the ini is read the lines wait in memory (report_file is not known yet).
+    load_trace_note("---- plugin_load entered: plugin %s build %.7s, proc_info %s (pid %d, title ID '%.15s', app version '%.5s')",
                     AMBIENT_VERSION_STRING, GIT_COMMIT, procInfoRet == 0 ? "ok" : "FAILED",
-                    procInfo.pid, procInfo.name, procInfo.version);
+                    procInfo.pid, procInfo.titleid, procInfo.version);
 
     sceKernelMkdir(AMBILIGHT_DATA_DIR, 0777); // the project folder may not exist yet (app never run); an existing one is not an error
     ambient_load_config(); // v2.0: read /data/ps4-ambilight/ps4_ambient_light.ini, or write a default template if absent
+    lifecycle_trace("LOAD_BEGIN"); // report setting is now known
     load_trace_note("config loaded: report_file %u, notifications %s, wled_host %s, parse_failed %u, default_created %u, bad_values %u",
                     (unsigned)g_reportEnabled, g_config.notificationsEnabled ? "on" : "off",
                     g_config.wledHost[0] != '\0' ? "set" : "EMPTY", (unsigned)g_configParseFailed,
                     (unsigned)g_configDefaultCreated, (unsigned)g_configBadCount);
-    load_trace_notice("diag: plugin started in %s (v%s). Checking the video hooks next.",
+    load_trace_notice("Ambilight: plugin started in %s (v%s). Checking the video hooks next.",
                       g_titleId[0] != '\0' ? g_titleId : "this title", AMBIENT_VERSION_STRING);
     buildZoneGeometry();   // fill g_zoneX/g_zoneY (now config-driven counts/corner/direction/offset/margins)
     load_trace_note("zone geometry built");
@@ -90,7 +182,7 @@ static __attribute__((noinline, used)) int32_t plugin_load_impl(int32_t argc, co
         if (preNormal == 0 && preNeo != 0) {
             // The title runs on the Neo driver and never had the normal one: our load made a copy it does not use.
             load_trace_note("the title had no libSceGnmDriver (our load made handle %d) but has the Neo driver at handle %d; hooking the Neo driver", (int)hGnm, (int)preNeo);
-            load_trace_notice("diag: %s: using the Neo-mode Gnm driver (the normal one is not the title's).",
+            load_trace_notice("Ambilight: %s: using the Neo-mode Gnm driver (the normal one is not the title's).",
                               g_titleId[0] != '\0' ? g_titleId : "this title");
             hGnm = preNeo;
         } else if (preNormal != 0 && preNeo != 0) {
@@ -114,7 +206,7 @@ static __attribute__((noinline, used)) int32_t plugin_load_impl(int32_t argc, co
         if (hNeo != 0) {
             hGnm = hNeo;
             load_trace_note("using the Neo-mode Gnm driver (handle %d) for the hooks in this title", (int)hGnm);
-            load_trace_notice("diag: %s runs in PS4 Pro mode. Using the Neo-mode Gnm driver for the hooks.",
+            load_trace_notice("Ambilight: %s runs in PS4 Pro mode. Using the Neo-mode Gnm driver for the hooks.",
                               g_titleId[0] != '\0' ? g_titleId : "this title");
         }
     }
@@ -128,7 +220,7 @@ static __attribute__((noinline, used)) int32_t plugin_load_impl(int32_t argc, co
             load_trace_note("console (at STOP): sceKernelIsNeoMode = %d (1 PS4 Pro, 0 base PS4, -1 unknown)", (int)ambient_console_neo());
             if (!censusDone) module_census_log();
         }
-        load_trace_notice("diag: STOP in %s. The video libraries did not load (VideoOut handle %d, Gnm handle %d).",
+        load_trace_notice("Ambilight: STOP in %s. The video libraries did not load (VideoOut handle %d, Gnm handle %d).",
                           g_titleId[0] != '\0' ? g_titleId : "this title", (int)hVideoOut, (int)hGnm);
         return 0;
     }
@@ -208,25 +300,26 @@ static __attribute__((noinline, used)) int32_t plugin_load_impl(int32_t argc, co
 
     g_censusHookedVideoOut = hVideoOut; // remembered for the census at "WAITING"
     g_censusHookedGnm      = hGnm;
-    HOOK32(sceVideoOutRegisterBuffersPtr);
-    HOOK32(sceGnmSubmitAndFlipCommandBuffersPtr);
-    // v3.1: best-effort -- only hook whichever of these actually resolved.
-    if (sceVideoOutSubmitFlipPtr != NULL) {
-        HOOK32(sceVideoOutSubmitFlipPtr);
+    load_trace_note("NexHEN live hooks enabled by default");
+    if (ambient_ps4_hook_ops(&hook_context, &hook_ops)) return 0;
+    live_attempted = 1;
+    if (install_one(0, (void *)sceVideoOutRegisterBuffersPtr, (void *)sceVideoOutRegisterBuffersPtr_hook) ||
+        install_one(1, (void *)sceGnmSubmitAndFlipCommandBuffersPtr, (void *)sceGnmSubmitAndFlipCommandBuffersPtr_hook)) {
+        /* Do not free a published trampoline: another thread may be using it.
+         * Leave any installed hook forwarding until process exit. */
+        load_trace_note("STOP: required hook failed; exit title, do not hot unload");
+        return 0;
     }
-    if (sceGnmSubmitAndFlipCommandBuffersForWorkloadPtr != NULL) {
-        HOOK32(sceGnmSubmitAndFlipCommandBuffersForWorkloadPtr);
-    }
-    load_trace_note("hooks installed (RegisterBuffers, GnmSubmitAndFlip, SubmitFlip %s, GnmWorkload %s)",
-                    sceVideoOutSubmitFlipPtr != NULL ? "yes" : "no",
-                    sceGnmSubmitAndFlipCommandBuffersForWorkloadPtr != NULL ? "yes" : "no");
+    install_one(2, (void *)sceVideoOutSubmitFlipPtr, (void *)sceVideoOutSubmitFlipPtr_hook);
+    install_one(3, (void *)sceGnmSubmitAndFlipCommandBuffersForWorkloadPtr, (void *)sceGnmSubmitAndFlipCommandBuffersForWorkloadPtr_hook);
+    if (hook_context.protection_fault) { load_trace_note("STOP: protection fault; exit title"); return 0; }
 
     // Notifications for what the load found (ini, WLED address, update, debug logging). Here, after
     // the early returns above, so a process the plugin never actually hooks stays quiet.
     ambient_notices_on_load();
     load_trace_note("load notices done");
 
-    OrbisPthread thread;
+    __atomic_store_n(&g_ambient_stop_workers, 0, __ATOMIC_RELEASE);
 
     // --- Resource-isolation status: MEASURE, not guessed --- Confirmed real, from the same...
     // More: docs/code-comments.md (plugin/source/main.c:230)
@@ -237,64 +330,81 @@ static __attribute__((noinline, used)) int32_t plugin_load_impl(int32_t argc, co
 
     // The live-reload file reads run on their own thread, started first so the sampler already knows it exists. If it
     // cannot start, the sampler falls back to checking inline. [docs/debugging/filesystem-stalls.md]
-    OrbisPthread configThread;
-    int32_t rcConfigThread = scePthreadCreate(&configThread, NULL, ambient_config_thread, NULL, "ambient_config_thread");
+
+    int32_t rcConfigThread = start_worker(0, ambient_config_thread, "ambient_config_thread");
     if (rcConfigThread == 0)
         g_cfgWatcherRunning = 1;
 
-    int32_t rcSampleThread = scePthreadCreate(&thread, NULL, ambient_sample_thread, NULL, "ambient_sample_thread");
+    int32_t rcSampleThread = start_worker(1, ambient_sample_thread, "ambient_sample_thread");
     // v3.9.1: the report file writer (report.c). Its own thread so a disk write never lands in
     // the sampler's 33 ms budget. Always started; it does nothing unless [compat] report_file=1.
-    OrbisPthread reportThread;
-    int32_t rcReportThread = scePthreadCreate(&reportThread, NULL, ambient_report_thread, NULL, "ambient_report_thread");
+
+    int32_t rcReportThread = start_worker(2, ambient_report_thread, "ambient_report_thread");
     // v3.9.2: the cross-process state file (state.c), so a second, independent process -- a...
     // More: docs/code-comments.md (plugin/source/main.c:279)
-    OrbisPthread stateThread;
-    int32_t rcStateThread = scePthreadCreate(&stateThread, NULL, ambient_state_thread, NULL, "ambient_state_thread");
+
+    int32_t rcStateThread = start_worker(3, ambient_state_thread, "ambient_state_thread");
     load_trace_note("threads started: config rc %d, sampler rc %d, report rc %d, state rc %d (0 = ok)",
                     (int)rcConfigThread, (int)rcSampleThread, (int)rcReportThread, (int)rcStateThread);
     // v4.0.1: follows the title after load (registered, flipping, sampling, or stuck). Only with report_file=1 at load,
     // so an ordinary install gets no extra thread.
     if (g_reportEnabled) {
-        OrbisPthread traceThread;
-        int32_t rcTraceThread = scePthreadCreate(&traceThread, NULL, load_trace_thread, NULL, "ambient_trace_thread");
+
+        int32_t rcTraceThread = start_worker(4, load_trace_thread, "ambient_trace_thread");
         load_trace_note("progress thread rc %d (0 = ok)", (int)rcTraceThread);
     }
     // scePthreadAttrSetaffinity(&attr, CORE_MASK) + scePthreadCreate(&thread, &attr, ...) is the confirmed...
     // More: docs/code-comments.md (plugin/source/main.c:286)
 
+    if (rcSampleThread != 0) {
+        load_trace_note("STOP: sampler startup failed; stopping started workers");
+        int rc = stop_workers();
+        if (!rc && g_wledSockfd >= 0) { close(g_wledSockfd); g_wledSockfd = -1; }
+        load_trace_note("startup cleanup rc=%d; hooks retained until title exit", rc);
+        return 0;
+    }
+
     // Tell the relay "on" only after a load that got all the way through, and only if relay_signal_enabled;
     // an early return means this plugin never drives the strip and nothing would send the matching "off". [docs/code-comments.md]
     if (g_config.relaySignalEnabled) {
         relay_send_external_source(true);
+        relay_started = true;
     }
 
+    lifecycle_trace("CAPTURE_READY mask=%x", worker_mask);
     load_trace_note("plugin_load completed: hooks are in, waiting for the title's first frames");
     return 0;
 }
 
-// Entry thunk repairs RSP before any C runs: GoldHEN can enter with RSP 8 off 16-byte alignment, which crashed
-// vfprintf (SIGBUS on MOVAPS, CUSA15090). Do not call the implementation directly. [docs/code-comments.md]
+// Preserve the tested entry-alignment thunk while validating NexHEN's callback call path. Do not bypass it until
+// the target loader's stack alignment has been independently verified. [docs/code-comments.md]
 AMBIENT_DEFINE_ALIGNED_ENTRY(plugin_load, plugin_load_impl)
 
 static __attribute__((noinline, used)) int32_t plugin_unload_impl(int32_t argc, const char* argv[])
 {
-    // Release the relay first in unload, even if load returned early, but only if relay_signal_enabled;
+    lifecycle_trace("UNLOAD_BEGIN live=%d mask=%x", live_attempted, worker_mask);
+    for (unsigned i = 0; i < sizeof(hooks)/sizeof(hooks[0]); ++i)
+        lifecycle_trace("UNLOAD_HOOK index=%u installed=%d", i, hooks[i]->installed);
+    if (live_attempted) {
+        lifecycle_trace("UNLOAD_REFUSED_FILE_LOG_BEGIN");
+        load_trace_note("STOP: live hot unload unsupported; exit title instead");
+        lifecycle_trace("UNLOAD_REFUSED_FILE_LOG_END");
+        lifecycle_trace("UNLOAD_RETURN rc=-1");
+        return -1;
+    }
+    int stop_rc = stop_workers();
+    if (stop_rc) { lifecycle_trace("UNLOAD_RETURN rc=%d", stop_rc); return stop_rc; }
+    // Release the relay in unload, even if load returned early, but only if relay_signal_enabled;
     // relay_release_external_source() skips the "off" while the shell feed is running. [docs/code-comments.md]
-    if (g_config.relaySignalEnabled) {
+    if (relay_started) {
+        lifecycle_trace("RELAY_RELEASE_BEGIN");
         relay_release_external_source();
+        lifecycle_trace("RELAY_RELEASE_END");
+        relay_started = false;
     }
 
-    UNHOOK(sceVideoOutRegisterBuffersPtr);
-    UNHOOK(sceGnmSubmitAndFlipCommandBuffersPtr);
-    // v3.1: only unhook whichever of these was actually hooked above.
-    if (sceVideoOutSubmitFlipPtr != NULL) {
-        UNHOOK(sceVideoOutSubmitFlipPtr);
-    }
-    if (sceGnmSubmitAndFlipCommandBuffersForWorkloadPtr != NULL) {
-        UNHOOK(sceGnmSubmitAndFlipCommandBuffersForWorkloadPtr);
-    }
-    if (g_wledSockfd >= 0) { close(g_wledSockfd); g_wledSockfd = -1; }
+    if (g_wledSockfd >= 0) { lifecycle_trace("SOCKET_CLOSE_BEGIN"); close(g_wledSockfd); g_wledSockfd = -1; lifecycle_trace("SOCKET_CLOSE_END"); }
+    lifecycle_trace("UNLOAD_RETURN rc=0");
     return 0;
 }
 
@@ -303,4 +413,4 @@ static __attribute__((noinline, used)) int32_t plugin_unload_impl(int32_t argc, 
 AMBIENT_DEFINE_ALIGNED_ENTRY(plugin_unload, plugin_unload_impl)
 
 s32 attr_module_hidden module_start(s64 argc, const void *args) { return 0; }
-s32 attr_module_hidden module_stop(s64 argc, const void *args) { return 0; }
+s32 attr_module_hidden module_stop(s64 argc, const void *args) { lifecycle_trace("MODULE_STOP live=%d mask=%x", live_attempted, worker_mask); return 0; }

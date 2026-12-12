@@ -8,6 +8,7 @@
 #include <orbis/libkernel.h>
 
 #include "plugin_common.h"
+#include "ambient_dynlib.h"
 #include "ambient_internal.h"
 #include "load_trace.h"
 #include "module_census.h"

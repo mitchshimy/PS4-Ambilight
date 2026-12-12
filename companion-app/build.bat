@@ -1,4 +1,15 @@
+@echo off
 SETLOCAL EnableDelayedExpansion
+cd /d "%~dp0" || exit /b 1
+if not defined OO_PS4_TOOLCHAIN (
+    echo ERROR: Set OO_PS4_TOOLCHAIN to your OpenOrbis SDK.
+    exit /b 1
+)
+if "%~3"=="" (
+    echo Usage: build.bat intermediate_dir targetname output_dir
+    exit /b 1
+)
+python "..\tools\build_game_windows.py" || exit /b 1
 
 Rem ============================================================
 Rem Adapted from two REAL, verified OpenOrbis sample build.bats:
@@ -62,14 +73,15 @@ Rem crash dump as an already-loaded dynamic library -- so this is only
 Rem adding the link-time symbol, not a new runtime dependency.
 set libraries=-lc -lkernel -lc++ -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lSDL2 -lSceNet -lSceSsl -lSceHttp -lSceCommonDialog -lSceImeDialog -lSceMsgDialog -lSceSystemService
 
-set intdir=%1
+set "intdir=%~1"
 set targetname=%~2
-set outputPath=%3
+set "outputPath=%~3"
 
 set outputElf=%intdir%\%targetname%.elf
 set outputOelf=%intdir%\%targetname%.oelf
 
-@mkdir %intdir%
+if not exist "%intdir%" mkdir "%intdir%" || exit /b 1
+if not exist "%outputPath%" mkdir "%outputPath%" || exit /b 1
 
 Rem -O2: the UI is a CPU rasterizer; without an -O flag clang builds at -O0 and a full
 Rem redraw cost roughly 2.5x more (host-measured), which made input feel sticky.
@@ -77,22 +89,22 @@ Rem freetype2 include added for text_render.c's <ft2build.h> / FT_FREETYPE_H
 Rem -- standard FreeType2 install layout puts headers under an SDK
 Rem freetype2\ subfolder, not directly in include\. If your toolchain
 Rem snapshot places them elsewhere, adjust this one -I.
+set obj_files=
 for %%f in (source\*.c) do (
-    clang --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -I"%OO_PS4_TOOLCHAIN%\include" -I"%OO_PS4_TOOLCHAIN%\include\freetype2" -I"%OO_PS4_TOOLCHAIN%\include\c++\v1" -I"include" -c -o %intdir%\%%~nf.o %%f
+    clang --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -I"%OO_PS4_TOOLCHAIN%\include" -I"%OO_PS4_TOOLCHAIN%\include\freetype" -I"%OO_PS4_TOOLCHAIN%\include\freetype2" -I"%OO_PS4_TOOLCHAIN%\include\c++\v1" -I"include" -c -o "%intdir%\%%~nf.o" "%%f" || exit /b 1
+    set obj_files=!obj_files! "%intdir%\%%~nf.o"
 )
 
-set obj_files=
-for %%f in (%1\*.o) do set obj_files=!obj_files! .\%%f
 
-ld.lld -m elf_x86_64 -pie --script "%OO_PS4_TOOLCHAIN%\link.x" --eh-frame-hdr -o "%outputElf%" "-L%OO_PS4_TOOLCHAIN%\lib" %libraries% --verbose "%OO_PS4_TOOLCHAIN%\lib\crt1.o" %obj_files%
+ld.lld -m elf_x86_64 -pie --script "%OO_PS4_TOOLCHAIN%\link.x" --eh-frame-hdr -o "%outputElf%" "-L%OO_PS4_TOOLCHAIN%\lib" %libraries% --verbose "%OO_PS4_TOOLCHAIN%\lib\crt1.o" %obj_files% || exit /b 1
 
-%OO_PS4_TOOLCHAIN%\bin\windows\create-fself.exe -in "%outputElf%" --out "%outputOelf%" --eboot "eboot.bin" --paid 0x3800000000000011
+"%OO_PS4_TOOLCHAIN%\bin\windows\create-fself.exe" -in "%outputElf%" --out "%outputOelf%" --eboot "eboot.bin" --paid 0x3800000000000011 || exit /b 1
 
-copy "eboot.bin" %outputPath%\eboot.bin
+copy /Y "eboot.bin" "%outputPath%\eboot.bin" || exit /b 1
 
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_new sce_sys/param.sfo
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value %PKG_VERSION%
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_new sce_sys/param.sfo || exit /b 1
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1 || exit /b 1
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value %PKG_VERSION% || exit /b 1
 Rem ATTRIBUTE bit 0x02 = "Enter Button Assignment for the common dialog:
 Rem Cross button" (confirmed against the real PS4 param.sfo ATTRIBUTE flag
 Rem table). Previously left at 0, which sets neither this bit nor bit 0x20
@@ -107,14 +119,14 @@ Rem specific title ships with. Setting bit 0x02 pins this title's own
 Rem common dialogs to Cross=select/Circle=cancel, matching the rest of the
 Rem system, regardless of the console's global Enter Button Assignment
 Rem setting.
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo ATTRIBUTE --type Integer --maxsize 4 --value 2
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value %PKG_CONTENT_ID%
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo SYSTEM_VER --type Integer --maxsize 4 --value 0
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value %PKG_TITLE%
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value %PKG_TITLE_ID%
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe sfo_setentry sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value %PKG_VERSION%
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo ATTRIBUTE --type Integer --maxsize 4 --value 2 || exit /b 1
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd" || exit /b 1
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value %PKG_CONTENT_ID% || exit /b 1
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0 || exit /b 1
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo SYSTEM_VER --type Integer --maxsize 4 --value 0 || exit /b 1
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value %PKG_TITLE% || exit /b 1
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value %PKG_TITLE_ID% || exit /b 1
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" sfo_setentry sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value %PKG_VERSION% || exit /b 1
 
 set module_files=
 for %%f in (sce_module\*) do set module_files=!module_files! sce_module/%%~nxf
@@ -122,6 +134,6 @@ for %%f in (sce_module\*) do set module_files=!module_files! sce_module/%%~nxf
 set asset_fonts_files=
 for %%f in (assets\fonts\*) do set asset_fonts_files=!asset_fonts_files! assets/fonts/%%~nxf
 
-%OO_PS4_TOOLCHAIN%\bin\windows\create-gp4.exe -out pkg.gp4 --content-id=%PKG_CONTENT_ID% --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png %module_files% %asset_fonts_files% assets/ps4_ambient_light.prx"
+"%OO_PS4_TOOLCHAIN%\bin\windows\create-gp4.exe" -out pkg.gp4 --content-id=%PKG_CONTENT_ID% --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png %module_files% %asset_fonts_files% assets/ps4_ambient_light.prx" || exit /b 1
 
-%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe pkg_build pkg.gp4 .
+"%OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe" pkg_build pkg.gp4 . || exit /b 1

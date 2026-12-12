@@ -20,7 +20,7 @@
 typedef struct {
     char     version[16];          // "3.9.1"
     char     build[12];            // first 7 characters of the commit the plugin was built from
-    char     titleId[16];          // "" when sys_sdk_proc_info failed
+    char     titleId[16];          // "" when ambient_get_process_info failed
     uint32_t uptimeSecs;           // seconds since the report thread started, approximately
 
     uint32_t registerCalls;        // sceVideoOutRegisterBuffers hook calls

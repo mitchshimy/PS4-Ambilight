@@ -142,8 +142,9 @@ void *load_trace_thread(void *args)
 {
     (void)args;
     static LtProgress prog;                       // static: zero-initialized, off the stack
-    for (;;) {
+    while (!ambient_workers_stopping()) {
         usleep(1000000);
+        if (ambient_workers_stopping()) break;
         load_trace_progress_once(&prog);
     }
     return NULL;

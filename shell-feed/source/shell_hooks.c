@@ -1,3 +1,4 @@
+#include "hook_trace.h"
 // shell_hooks.c -- the two VideoOut hooks that count the compositor's buffer registrations and flips, and
 // the code that installs them. The counters are plain volatile values: diagnostics, torn reads are fine.
 #include "shell_internal.h"
@@ -11,7 +12,7 @@ static void read8(void *p, uint8_t out[8])
 
 static void print8(const char *label, const uint8_t b[8])
 {
-    printf(TAG "   %s %02x %02x %02x %02x %02x %02x %02x %02x\n", label,
+    shell_diag("   %s %02x %02x %02x %02x %02x %02x %02x %02x\n", label,
            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
 }
 
@@ -91,7 +92,7 @@ static int report_patch(const char *what, void *target, void *hookfn,
     read8(target, after);
     int changed = memcmp(before, after, 8) != 0;
     int64_t delta = (int64_t)((uintptr_t)hookfn - (uintptr_t)target);
-    printf(TAG " patch %s: target=%p hookfn=%p delta=%lld bytes_changed=%s%s\n", what,
+    shell_diag(" patch %s: target=%p hookfn=%p delta=%lld bytes_changed=%s%s\n", what,
            target, hookfn, (long long)delta, changed ? "YES" : "NO",
            (delta > 0x7fffffffLL || delta < -0x80000000LL) ? " (hook farther than 2GB)" : "");
     print8("before:", before);
@@ -99,19 +100,18 @@ static int report_patch(const char *what, void *target, void *hookfn,
     return changed;
 }
 
-// HOOK32 patches a 32-bit relative jump: refuse to patch when the hook is over 2 GB from its target,
-// an unreachable hook would crash the compositor on its first call. [docs/code-comments.md]
-static int hook_reachable(const char *what, void *target, void *hookfn)
-{
-    int64_t delta = (int64_t)((uintptr_t)hookfn - (uintptr_t)target);
-    if (delta > 0x7fffffffLL || delta < -0x80000000LL) {
-        printf(TAG " SKIP patch %s: hook function %p is %lld bytes from target %p (beyond 32-bit jump range); NOT patching\n",
-               what, hookfn, (long long)delta, target);
-        return 0;
-    }
-    return 1;
+#include "ambient_hook_ps4.h"
+static int suspended;
+static int shell_quiesce(void *ctx, void *p, size_t n) {
+    (void)ctx; (void)p; (void)n;
+    if (suspended) return -1;
+    scePthreadSuspendAll(); suspended = 1; return 0;
 }
-
+static void shell_resume(void *ctx) {
+    (void)ctx; if (suspended) { suspended = 0; scePthreadResumeAll(); }
+}
+static AmbientPs4HookContext hook_context = { .quiesce = shell_quiesce, .resume = shell_resume };
+static AmbientHookOps hook_ops;
 // Installs both hooks, each with a before/after byte check, and says how many took.
 // More: docs/code-comments.md (shell-feed/source/shell_hooks.c:119)
 void shell_hooks_install(void *pReg, void *pFlip, int *outPatchedReg, int *outPatchedFlip)
@@ -121,22 +121,26 @@ void shell_hooks_install(void *pReg, void *pFlip, int *outPatchedReg, int *outPa
     sceVideoOutRegisterBuffersPtr = (int32_t (*)(int32_t, int32_t, void *const *, int32_t, const OrbisVideoOutBufferAttribute *))pReg;
     sceVideoOutSubmitFlipPtr = (int32_t (*)(int32_t, int32_t, int32_t, int64_t))pFlip;
 
+    *outPatchedReg = *outPatchedFlip = 0;
+    if (ambient_ps4_hook_ops(&hook_context, &hook_ops)) return;
     int patchedReg = 0, patchedFlip = 0;
     uint8_t b[8];
 
-    if (pReg != NULL && first_byte(pReg) != 0xE9 &&
-        hook_reachable("RegisterBuffers", pReg, (void *)sceVideoOutRegisterBuffersPtr_hook)) {
+    if (pReg != NULL && first_byte(pReg) != 0xE9) {
         read8(pReg, b);
-        printf(TAG " about to patch sceVideoOutRegisterBuffers at %p (a hang or black screen right after this line = the patch itself faulted)\n", pReg);
-        HOOK32(sceVideoOutRegisterBuffersPtr);
-        patchedReg = report_patch("RegisterBuffers", pReg, (void *)sceVideoOutRegisterBuffersPtr_hook, b);
+        shell_diag(" about to patch sceVideoOutRegisterBuffers at %p (a hang or black screen right after this line = the patch itself faulted)\n", pReg);
+        int rc = ambient_hook_install(&hook_sceVideoOutRegisterBuffersPtr, &hook_ops, pReg, AMBIENT_HOOK_MAX_STOLEN, (void *)sceVideoOutRegisterBuffersPtr_hook);
+        hook_trace_flush();
+        shell_diag(" independent RegisterBuffers rc=%d installed=%d\n", rc, hook_sceVideoOutRegisterBuffersPtr.installed);
+        patchedReg = !rc && report_patch("RegisterBuffers", pReg, (void *)sceVideoOutRegisterBuffersPtr_hook, b);
     }
-    if (pFlip != NULL && first_byte(pFlip) != 0xE9 &&
-        hook_reachable("SubmitFlip", pFlip, (void *)sceVideoOutSubmitFlipPtr_hook)) {
+    if (pFlip != NULL && first_byte(pFlip) != 0xE9) {
         read8(pFlip, b);
-        printf(TAG " about to patch sceVideoOutSubmitFlip at %p (a hang or black screen right after this line = the patch itself faulted)\n", pFlip);
-        HOOK32(sceVideoOutSubmitFlipPtr);
-        patchedFlip = report_patch("SubmitFlip", pFlip, (void *)sceVideoOutSubmitFlipPtr_hook, b);
+        shell_diag(" about to patch sceVideoOutSubmitFlip at %p (a hang or black screen right after this line = the patch itself faulted)\n", pFlip);
+        int rc = ambient_hook_install(&hook_sceVideoOutSubmitFlipPtr, &hook_ops, pFlip, AMBIENT_HOOK_MAX_STOLEN, (void *)sceVideoOutSubmitFlipPtr_hook);
+        hook_trace_flush();
+        shell_diag(" independent SubmitFlip rc=%d installed=%d\n", rc, hook_sceVideoOutSubmitFlipPtr.installed);
+        patchedFlip = !rc && report_patch("SubmitFlip", pFlip, (void *)sceVideoOutSubmitFlipPtr_hook, b);
     }
 
     *outPatchedReg = patchedReg;
@@ -153,24 +157,24 @@ void shell_hooks_control_calls(void *pReg, void *pFlip, int patchedReg, int patc
     // More: docs/code-comments.md (shell-feed/source/shell_hooks.c:158)
     if (patchedFlip && pFlip != NULL) {
         uint32_t c0 = g_flipCount;
-        printf(TAG " control: about to call SubmitFlip(handle=-1) via %p\n", pFlip);
+        shell_diag(" control: about to call SubmitFlip(handle=-1) via %p\n", pFlip);
         int32_t r = ((int32_t (*)(int32_t, int32_t, int32_t, int64_t))pFlip)(-1, 0, 0, 0);
-        printf(TAG " control: SubmitFlip returned 0x%x, flip count %u -> %u => hook %s\n",
+        shell_diag(" control: SubmitFlip returned 0x%x, flip count %u -> %u => hook %s\n",
                (unsigned)r, (unsigned)c0, (unsigned)g_flipCount,
                (g_flipCount > c0) ? "FIRES" : "DID NOT FIRE");
     }
     if (patchedReg && pReg != NULL) {
         uint32_t c0 = g_regCount;
-        printf(TAG " control: about to call RegisterBuffers(handle=-1) via %p\n", pReg);
+        shell_diag(" control: about to call RegisterBuffers(handle=-1) via %p\n", pReg);
         int32_t r = ((int32_t (*)(int32_t, int32_t, void *const *, int32_t, const OrbisVideoOutBufferAttribute *))pReg)(-1, 0, NULL, 0, NULL);
-        printf(TAG " control: RegisterBuffers returned 0x%x, register count %u -> %u => hook %s\n",
+        shell_diag(" control: RegisterBuffers returned 0x%x, register count %u -> %u => hook %s\n",
                (unsigned)r, (unsigned)c0, (unsigned)g_regCount,
                (g_regCount > c0) ? "FIRES" : "DID NOT FIRE");
     }
     // Remove the control calls from the counts and the ring.
     g_flipCount = 0; g_regCount = 0; g_ringHead = 0;
     g_lastFlipHandle = -1; g_lastFlipIndex = -1; g_lastFlipMode = -1;
-    printf(TAG " control done, counters reset to 0\n");
+    shell_diag(" control done, counters reset to 0\n");
 
 }
 #endif
