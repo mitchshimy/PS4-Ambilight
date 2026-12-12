@@ -60,7 +60,7 @@ Rem The library was already present at runtime without this --
 Rem libSceSystemService.sprx shows up in this app's own putty.log
 Rem crash dump as an already-loaded dynamic library -- so this is only
 Rem adding the link-time symbol, not a new runtime dependency.
-set libraries=-lc -lkernel -lc++ -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lSDL2 -lSceNet -lSceSsl -lSceHttp -lSceCommonDialog -lSceImeDialog -lSceSystemService
+set libraries=-lc -lkernel -lc++ -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lSDL2 -lSceNet -lSceSsl -lSceHttp -lSceCommonDialog -lSceImeDialog -lSceMsgDialog -lSceSystemService
 
 set intdir=%1
 set targetname=%~2
@@ -122,6 +122,6 @@ for %%f in (sce_module\*) do set module_files=!module_files! sce_module/%%~nxf
 set asset_fonts_files=
 for %%f in (assets\fonts\*) do set asset_fonts_files=!asset_fonts_files! assets/fonts/%%~nxf
 
-%OO_PS4_TOOLCHAIN%\bin\windows\create-gp4.exe -out pkg.gp4 --content-id=%PKG_CONTENT_ID% --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png %module_files% %asset_fonts_files%"
+%OO_PS4_TOOLCHAIN%\bin\windows\create-gp4.exe -out pkg.gp4 --content-id=%PKG_CONTENT_ID% --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png %module_files% %asset_fonts_files% assets/ps4_ambient_light.prx"
 
 %OO_PS4_TOOLCHAIN%\bin\windows\PkgTool.Core.exe pkg_build pkg.gp4 .

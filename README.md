@@ -1,3 +1,5 @@
+> **Multi-HEN integration candidate:** companion v1.04 supports GoldHEN, NexHEN and ps4HEN game capture. Shell Feed startup is supported on GoldHEN and NexHEN; ps4HEN has no supported BinLoader path. See [integration notes](docs/development/multi-hen-integration.md). The GoldHEN-specific instructions below remain for legacy installations.
+
 # PS4 Ambilight
 
 <p align="center">
