@@ -40,7 +40,7 @@ char *read_small_file(const char *path, size_t *outLen)
     if (!buf) { sceKernelClose(fd); return NULL; }
     long n = sceKernelRead(fd, buf, (size_t)size);
     sceKernelClose(fd);
-    if (n <= 0) { free(buf); return NULL; }
+    if (n != size) { free(buf); return NULL; }
     buf[n] = '\0';
     *outLen = (size_t)n;
     return buf;
