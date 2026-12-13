@@ -84,28 +84,42 @@ static int installed_app(char out[16]) {
 }
 /* A stale calendar date is valid for elapsed-time throttling. Missing or
  * unreadable timestamps and clock rollback must not block updates. */
-static int due(const char *path, long interval){
+static long long read_stamp(const char *path){
     char b[32]={0}, *end;
     int fd=sceKernelOpen(path,0,0);
-    if(fd<0)return 1;
+    if(fd<0)return -1;
     int n=(int)sceKernelRead(fd,b,sizeof(b)-1);
     sceKernelClose(fd);
-    if(n<=0||n>=(int)sizeof(b)-1)return 1;
-    long long last=strtoll(b,&end,10);
-    if(end==b||(*end!='\0'&&strcmp(end,"\n")!=0)||last<0)return 1;
-    long long now=(long long)time(NULL);
-    if(now<0||last>now)return 1;
-    return now-last>=interval;
+    if(n<=0||n>=(int)sizeof(b)-1||memchr(b,0,n))return -1;
+    long long last=strtoll(b,&end,10), now=(long long)time(NULL);
+    if(end==b||(*end!='\0'&&strcmp(end,"\n")!=0)||last<0||now<0||last>now)return -1;
+    return last;
+}
+static int due(const char *path, long interval){
+    long long last=read_stamp(path), now=(long long)time(NULL);
+    return last<0||now<0||now-last>=interval;
+}
+/* Only the updated owner migrates its own timestamps. Never discard an
+ * unreadable legacy file or replace a newer valid organized timestamp. */
+static void migrate_stamp(const char *legacy,const char *organized){
+    long long old=read_stamp(legacy), current=read_stamp(organized);
+    if(old<0)return;
+    if(current>=old){
+        if(read_stamp(legacy)==old && read_stamp(organized)>=old)
+            sceKernelUnlink(legacy);
+    }else if(read_stamp(legacy)==old && read_stamp(organized)==current){
+        sceKernelRename(legacy,organized);
+    }
 }
 static void stamp(const char *path){char b[32],tmp[160]; snprintf(tmp,sizeof(tmp),"%s.%d.tmp",path,(int)getpid()); int n=snprintf(b,sizeof(b),"%lld\n",(long long)time(NULL));int fd=sceKernelOpen(tmp,0x601,0666);if(fd<0)return;size_t w=sceKernelWrite(fd,b,n);sceKernelClose(fd);if(w==(size_t)n)sceKernelRename(tmp,path);else sceKernelUnlink(tmp);}
-static void check(int shell){const char *path=shell?ROOT "update-shell.time":ROOT "update-game.time"; const char *attempt=shell?ROOT "update-shell-attempt.time":ROOT "update-game-attempt.time"; char newpath[160], newattempt[160]; sceKernelMkdir(AMB_ROOT,0777); sceKernelMkdir(AMB_STATE,0777); snprintf(newpath,sizeof(newpath),"%s/%s",AMB_STATE,strrchr(path,'/')+1); snprintf(newattempt,sizeof(newattempt),"%s/%s",AMB_STATE,strrchr(attempt,'/')+1); if(!due(path,86400)||!due(attempt,3600)||!due(newpath,86400)||!due(newattempt,3600))return; stamp(attempt); stamp(newattempt); char base[256]={0}; int dev=dev_base(base,sizeof(base)); diag("dev=%d base=%s",dev,base); int tls=!base[0]||strncmp(base,"http://",7)!=0; diag("TLS required=%d",tls); if(!resolve_http(tls)){diag("resolve failed");return;} STEP(netinit()); int p=STEP(pool("ambientUpdate",4096,0));if(p<0)return;int s=tls?STEP(sslinit(256*1024)):-1;if(tls&&s<0){poolfree(p);return;}int h=STEP(httpinit(p,s,4*1024*1024));if(h<0){if(s>=0)sslfree(s);poolfree(p);return;}char *json=base[0]?NULL:malloc(65536);char remote[16],app[16],local[16];int newer=0,appnew=0,known=0;
+static void check(int shell){const char *path=shell?ROOT "update-shell.time":ROOT "update-game.time"; const char *attempt=shell?ROOT "update-shell-attempt.time":ROOT "update-game-attempt.time"; char newpath[160], newattempt[160]; sceKernelMkdir(AMB_ROOT,0777); sceKernelMkdir(AMB_STATE,0777); snprintf(newpath,sizeof(newpath),"%s/%s",AMB_STATE,strrchr(path,'/')+1); snprintf(newattempt,sizeof(newattempt),"%s/%s",AMB_STATE,strrchr(attempt,'/')+1); migrate_stamp(path,newpath); migrate_stamp(attempt,newattempt); if(!due(path,86400)||!due(attempt,3600)||!due(newpath,86400)||!due(newattempt,3600))return; stamp(newattempt); char base[256]={0}; int dev=dev_base(base,sizeof(base)); diag("dev=%d base=%s",dev,base); int tls=!base[0]||strncmp(base,"http://",7)!=0; diag("TLS required=%d",tls); if(!resolve_http(tls)){diag("resolve failed");return;} STEP(netinit()); int p=STEP(pool("ambientUpdate",4096,0));if(p<0)return;int s=tls?STEP(sslinit(256*1024)):-1;if(tls&&s<0){poolfree(p);return;}int h=STEP(httpinit(p,s,4*1024*1024));if(h<0){if(s>=0)sslfree(s);poolfree(p);return;}char *json=base[0]?NULL:malloc(65536);char remote[16],app[16],local[16];int newer=0,appnew=0,known=0;
     if(base[0]||(json&&fetch(h,API,json,65536,0))){
         if(get_version(h,base,json,shell?"ps4_shell_feed.version":"ps4_ambient_light.version",remote)){diag("plugin local=%s remote=%s",shell?SHELL_VERSION:AMBIENT_VERSION_STRING,remote);known=1;newer=ambient_version_newer(shell?SHELL_VERSION:AMBIENT_VERSION_STRING,remote)==1;}
         if(!shell){int local_ok=installed_app(local); int remote_ok=get_version(h,base,json,"ps4-ambilight-app.version",app); diag("app local_ok=%d remote_ok=%d",local_ok,remote_ok); if(local_ok&&remote_ok){diag("app local=%s remote=%s",local,app);known=1;appnew=ambient_version_newer(local,app)==1;}}
     }
     free(json);httpfree(h);if(s>=0)sslfree(s);poolfree(p);
     diag("comparison known=%d plugin_new=%d app_new=%d",known,newer,appnew);
-    if(known){stamp(path); stamp(newpath);}
+    if(known){stamp(newpath);}
     if(newer&&appnew)NotifyStatic(TEX_ICON_SYSTEM,"PS4 Ambilight and game plugin updates available. Open PS4 Ambilight to update.");
     else if(newer)NotifyStatic(TEX_ICON_SYSTEM,shell?"PS4 Ambilight Shell Feed update available. Open PS4 Ambilight to update.":"PS4 Ambilight game plugin update available. Open PS4 Ambilight to update.");
     else if(appnew)NotifyStatic(TEX_ICON_SYSTEM,"PS4 Ambilight update available. Open PS4 Ambilight to update.");

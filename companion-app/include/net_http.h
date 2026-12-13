@@ -33,4 +33,6 @@ bool resolve_asset_url(const char *assetName, char *outUrl, size_t outUrlSize, c
 void net_set_dev_base_url(const char *url);
 const char *net_dev_base_url(void);
 
+bool http_download_text_timed(const char *, char *, size_t, const char *, unsigned);
+bool resolve_asset_url_timed(const char *, char *, size_t, const char **, unsigned);
 #endif

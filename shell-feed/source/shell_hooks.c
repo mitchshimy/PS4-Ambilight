@@ -91,12 +91,16 @@ static int report_patch(const char *what, void *target, void *hookfn,
     uint8_t after[8];
     read8(target, after);
     int changed = memcmp(before, after, 8) != 0;
+#if !__FINAL__
     int64_t delta = (int64_t)((uintptr_t)hookfn - (uintptr_t)target);
     shell_diag(" patch %s: target=%p hookfn=%p delta=%lld bytes_changed=%s%s\n", what,
            target, hookfn, (long long)delta, changed ? "YES" : "NO",
            (delta > 0x7fffffffLL || delta < -0x80000000LL) ? " (hook farther than 2GB)" : "");
     print8("before:", before);
     print8("after: ", after);
+#else
+    shell_diag("patch %s: bytes_changed=%s", what, changed ? "YES" : "NO");
+#endif
     return changed;
 }
 

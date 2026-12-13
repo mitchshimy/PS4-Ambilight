@@ -1,3 +1,5 @@
+> For the complete v4.0.3 multi-HEN release, see [unified release notes](multi-hen-v4.0.3.md).
+
 # Plugin v4.x release notes
 
 Full release notes, moved out of the [changelog](../../CHANGELOG.md), which now keeps one line per change.

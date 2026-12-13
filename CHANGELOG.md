@@ -10,16 +10,30 @@ on-console settings app.
 
 ## Plugin
 
-### v4.0.3
+### v4.0.3 — Multi-HEN release (companion v1.04)
 
-- Netflix compatibility: accept narrowly validated executable SPRX mappings with a clear commitment bit; retain hook diagnostics and failure notification. Base PS4 cross-HEN tests passed (20/20); PS4 Pro pending. [Investigation](docs/debugging/netflix-hook-memory-validation.md).
+One unified Ambilight release for GoldHEN, NexHEN and ps4HEN.
 
-- Independent multi-HEN game capture and Shell Feed integration.
-- Companion v1.04: HEN detection with manual fallback, HEN-specific installation and Shell Feed startup controls.
-- NexHEN supports app-assisted BinLoader activation; GoldHEN requires manual activation with a native notification. ps4HEN does not support Shell Feed.
-- NexHEN startup payload configuration through its native daemon (console validation pending).
-- Full patch-version update detection while retaining the legacy numeric version format.
-- Fresh independent release/debug builds, generated build identity and bundled plugin checksum. Console regression pending.
+**Compatibility**
+- Independent game plugin for all three HENs; optional Shell Feed on GoldHEN and NexHEN. [Integration](docs/development/multi-hen-integration.md)
+- Restored Netflix capture through executable mapping validation. [Details](docs/debugging/netflix-hook-memory-validation.md)
+
+**Companion app**
+- Automatic HEN detection with manual fallback, HEN-specific installation, registration and repair.
+- Context-sensitive Home actions, improved controller experience and startup responsiveness.
+- Shell Feed setup redirects to Home for required actions and returns to Set up after success.
+- NexHEN app-assisted BinLoader activation and native startup configuration; GoldHEN manual activation with a native reminder.
+- Native app update prompt, verified package download to the active HEN's package directory, and removal of older Ambilight packages after success. Installation remains manual. [App guide](docs/release-notes/multi-hen-v4.0.3.md)
+
+**Updates and storage**
+- Independent background game and Shell Feed update notices, full patch-version comparison, and persistent cooldowns.
+- Organized reports, diagnostics, captures, cache and update timestamps; safe startup migration with native progress and duplicate detection.
+- App update checks take priority over maintenance without a separate checking screen. [Storage](docs/development/storage-layout.md) · [Update notices](docs/development/plugin-update-notices.md)
+
+**Diagnostics and builds**
+- Game and Shell Feed reports respect `report_file`; Shell startup logs are bounded and verbose release tracing is disabled.
+- Unified OpenOrbis builds, fresh bundled game PRX, individual SHA-256 sidecars, build identity and CI version checks. Local update server override retained. [CI](docs/development/ci-and-releases.md)
+- Fresh-installation and regression testing completed on the supported HEN setups; PS4 Pro and NexHEN automatic boot coverage remain limited. [Validation](docs/release-notes/multi-hen-v4.0.3.md#validation)
 
 ### v4.0.2
 Pro-mode games work without `report_file=1`.
@@ -153,7 +167,7 @@ Game and shell feed agree on who owns the strip.
 
 ## Companion app
 
-Newest first. App versions: 1.03 is current.
+Newest first. App version 1.04 is current; see [the unified release above](#v403--multi-hen-release-companion-v104).
 
 - 1.03: the firmware notice only shows for firmware the payload has no entry for, and says game lighting doesn't use the shell feed. The "untested" tier is gone. Ships a new `ps4-ambilight.bin`.
 - 1.02: tells you when a newer app is out, and the controls no longer feel sticky.
@@ -172,7 +186,7 @@ Newest first. App versions: 1.03 is current.
 
 ## Tools and CI
 
-- A tag must match `g_pluginVersion` (major.minor) or no release is made. [Details](docs/development/ci-and-releases.md)
+- A release tag must match the full plugin version; game and Shell Feed versions must agree. [Details](docs/development/ci-and-releases.md)
 - Tagged builds also package the companion app. A separate `publish` job makes the release, so the two builds can't race.
 - Pin `build_pkg` to `ubuntu-22.04`, since `PkgTool.Core` needs `libssl1.1`.
 - Make `CUR` in `ui_icons.c` a macro so clang compiles it.

@@ -1,0 +1,5 @@
+# Merged 80 — update timestamp consolidation
+
+The startup-fix baseline is retained. The companion no longer seeds timestamp hard links. Each updated plugin migrates its own two legacy timestamps before its existing cooldown checks, retaining the newest valid value and writing only to state/. Invalid or inaccessible legacy files are retained. Failed migrations can retry on the next worker invocation. The game worker runs after five seconds; the shell worker after fifteen seconds and then hourly. Old loaded plugins may still recreate root timestamps until replaced and restarted. Version markers and live state are unchanged. Install the matching rebuilt plugins manually for this test; internal release versions remain unchanged. No change to startup scheduling or report maintenance UI.
+
+Host test: `python3 tools/test_update_timestamps.py`. Both release PRXs built with OpenOrbis. All 13 user-reported hardware tests passed; update notifications also confirmed on NexHEN after installing the correct PRXs. Concurrent legacy writers are not locked; replace old components before testing.

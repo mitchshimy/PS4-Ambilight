@@ -1,3 +1,5 @@
+> **Current release:** v1.04. See the [unified release guide](../docs/release-notes/multi-hen-v4.0.3.md) for current setup, native update prompts, manual package installation and maintenance. The implementation notes below include historical behaviour; the current guide takes precedence.
+
 > v1.04 supports GoldHEN, NexHEN and ps4HEN. The bundled game plugin is installed for the active HEN. Shell Feed is supported on GoldHEN and NexHEN only; GoldHEN requires manual BinLoader activation, while NexHEN supports app-assisted activation. Older GoldHEN-specific details below apply only to GoldHEN.
 
 # ps4_ambient_light Companion App

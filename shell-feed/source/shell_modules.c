@@ -97,12 +97,12 @@ struct ScanResult scan_and_discover(const char *phase)
             if (r.gnmCount < MAX_GNM_MODS) r.gnmHandles[r.gnmCount] = h;
             r.gnmCount++;
             if (r.hGnm < 0) r.hGnm = h;
-            shell_diag("   [%s] gnmdriver candidate: handle=%d name=%s\n", phase, h, info.name);
+            if (!__FINAL__) shell_diag("   [%s] gnmdriver candidate: handle=%d name=%s\n", phase, h, info.name);
         }
         if (name_exact_ci(info.name, "libscescreenshot.sprx")) r.hScreenShot = h;
         if (name_exact_ci(info.name, "libscevideorecording.sprx")) r.hVideoRecording = h;
         if (name_has_ci(info.name, "mono")) {
-            if (r.monoMatchCount < MAX_MONO_LOG_LINES)
+            if (!__FINAL__ && r.monoMatchCount < MAX_MONO_LOG_LINES)
                 shell_diag("   [%s] mono match: handle=%d name=%s\n", phase, h, info.name);
             r.monoMatchCount++;
             int isSgen = name_has_ci(info.name, "monosgen");
@@ -114,7 +114,7 @@ struct ScanResult scan_and_discover(const char *phase)
             }
         }
 
-        shell_diag("   [%s] handle=%d name=%s base=%p%s\n", phase, h, info.name,
+        if (!__FINAL__) shell_diag("   [%s] handle=%d name=%s base=%p%s\n", phase, h, info.name,
                (void *)info.segmentInfo[0].address, g ? "  <-- graphics?" : "");
     }
     if (h > SCAN_HARD_CAP) r.hitCap = 1;

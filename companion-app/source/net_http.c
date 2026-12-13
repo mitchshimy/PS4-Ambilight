@@ -116,7 +116,7 @@ bool http_download(const char *full_url, const char *local_dst, uint8_t outDiges
 
 // Downloads full_url straight into outBuf (NUL-terminated on success), for small text responses...
 // More: docs/code-comments.md (companion-app/source/net_http.c:141)
-bool http_download_text(const char *full_url, char *outBuf, size_t outBufSize, const char *acceptHeader)
+bool http_download_text_timed(const char *full_url, char *outBuf, size_t outBufSize, const char *acceptHeader, unsigned timeoutUs)
 {
     if (!http_init() || outBufSize == 0) return false;
 
@@ -125,10 +125,10 @@ bool http_download_text(const char *full_url, char *outBuf, size_t outBufSize, c
     sceHttpsSetSslCallback(tpl, skip_ssl_callback, NULL);
     // Same redirect fix as http_download() above.
     sceHttpSetAutoRedirect(tpl, 1);
-    sceHttpSetConnectTimeOut(tpl, 10 * 1000 * 1000);
-    sceHttpSetResolveTimeOut(tpl, 10 * 1000 * 1000);
-    sceHttpSetSendTimeOut(tpl, 10 * 1000 * 1000);
-    sceHttpSetRecvTimeOut(tpl, 10 * 1000 * 1000);  // was missing -- see http_download()'s copy of this
+    sceHttpSetConnectTimeOut(tpl, timeoutUs);
+    sceHttpSetResolveTimeOut(tpl, timeoutUs);
+    sceHttpSetSendTimeOut(tpl, timeoutUs);
+    sceHttpSetRecvTimeOut(tpl, timeoutUs);  // was missing -- see http_download()'s copy of this
 
     bool ok = false;
     int req = -1;
@@ -171,9 +171,14 @@ bool http_download_text(const char *full_url, char *outBuf, size_t outBufSize, c
     return ok;
 }
 
+bool http_download_text(const char *url, char *buf, size_t size, const char *accept)
+{
+    return http_download_text_timed(url, buf, size, accept, 10000000u);
+}
+
 // First hop of the api.github.com fix described on GITHUB_RELEASES_LATEST_API_URL in net_http.h...
 // More: docs/code-comments.md (companion-app/source/net_http.c:209)
-static bool github_resolve_asset_api_url(const char *assetName, char *outUrl, size_t outUrlSize)
+static bool github_resolve_asset_api_url(const char *assetName, char *outUrl, size_t outUrlSize, unsigned timeoutUs)
 {
     // Release JSON is dominated by the (markdown) release-notes body and can run to several KB -- generous...
     // More: docs/code-comments.md (companion-app/source/net_http.c:217)
@@ -181,8 +186,8 @@ static bool github_resolve_asset_api_url(const char *assetName, char *outUrl, si
     char *releaseJson = (char *)malloc(kReleaseJsonBufSize);
     if (!releaseJson) return false;
 
-    bool ok = http_download_text(GITHUB_RELEASES_LATEST_API_URL, releaseJson, kReleaseJsonBufSize,
-                                  "application/vnd.github+json");
+    bool ok = http_download_text_timed(GITHUB_RELEASES_LATEST_API_URL, releaseJson, kReleaseJsonBufSize,
+                                  "application/vnd.github+json", timeoutUs);
     if (!ok) {
         free(releaseJson);
         return false;
@@ -205,7 +210,7 @@ const char *net_dev_base_url(void) { return g_devBaseUrl; }
 
 // Where to fetch release asset `assetName` from, and which Accept header to send with it
 // (GitHub's asset API needs one; a plain file server must not get one).
-bool resolve_asset_url(const char *assetName, char *outUrl, size_t outUrlSize, const char **outAccept)
+bool resolve_asset_url_timed(const char *assetName, char *outUrl, size_t outUrlSize, const char **outAccept, unsigned timeoutUs)
 {
     if (g_devBaseUrl[0]) {
         int n = snprintf(outUrl, outUrlSize, "%s/%s", g_devBaseUrl, assetName);
@@ -213,5 +218,10 @@ bool resolve_asset_url(const char *assetName, char *outUrl, size_t outUrlSize, c
         return n > 0 && (size_t)n < outUrlSize;
     }
     *outAccept = "application/octet-stream";
-    return github_resolve_asset_api_url(assetName, outUrl, outUrlSize);
+    return github_resolve_asset_api_url(assetName, outUrl, outUrlSize, timeoutUs);
+}
+
+bool resolve_asset_url(const char *name, char *url, size_t size, const char **accept)
+{
+    return resolve_asset_url_timed(name, url, size, accept, 10000000u);
 }

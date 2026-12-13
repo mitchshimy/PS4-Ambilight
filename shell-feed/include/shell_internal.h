@@ -38,6 +38,7 @@
 
 #define DISABLE_FILE  AMBILIGHT_DATA_DIR "/ps4_shell_feed_off"  // [v23] create over FTP to silence the feed without a reboot
 #define TAG           "[SHELL-NEX-P13]"
+void sh_early_flags_load(void);
 void shell_diag(const char *fmt, ...) __attribute__((format(printf,1,2)));
 #define LIVE_HZ         30     // [v18] matches the sister project's own rate
 // LIVE_SECONDS and REPORT_SECONDS removed in v23: the send loop runs until the process exits.

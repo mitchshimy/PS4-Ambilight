@@ -15,3 +15,5 @@ Set repository Actions variables `OPENORBIS_TOOLCHAIN_URL` (immutable release ta
 
 The package runner must have a verified OpenSSL 1.1 runtime available to PkgTool.Core. Local builds may supply it via LD_LIBRARY_PATH; do not substitute OpenSSL 3 with a renamed symlink. The loader source is maintained separately and is not present here.
 For a runner without OpenSSL 1.1, set `OPENSSL11_DEB_URL` and `OPENSSL11_DEB_SHA256` to a trusted immutable amd64 compatibility package and its verified digest. These values must be verified before enabling a release. Remote action pins, runner packages and Windows execution have not been validated locally.
+
+The final public versions are 4.0.3 (both PRXs) and 1.04 (companion). CI checks matching PRX versions and companion version format. Final assets will be built by CI on push/tag; runtime app-to-plugin version locking is not required. Each PRX has its own `.prx.sha256` sidecar.

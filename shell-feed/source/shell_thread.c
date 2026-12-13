@@ -9,12 +9,6 @@
 
 // [v24] Early read of just the three aux keys, so the report file and the [dev] mirror work even when
 // live_send() returns before its own ini read (no buffers, no destination, ...) -- exactly when a report is wanted.
-static void sh_early_flags_load(void)
-{
-    ini_table_s *table = ini_table_create();
-    if (table != NULL && ini_table_read_from_file(table, AMBIENT_CONFIG_PATH)) sh_parse_aux(table);
-    if (table != NULL) ini_table_destroy(table);
-}
 
 static int g_shGateSig = -1;
 // One line whenever the runtime gates (all ini-driven) change; the first call after each load always prints.

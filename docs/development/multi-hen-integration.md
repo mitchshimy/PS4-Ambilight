@@ -6,4 +6,4 @@ NexHEN can activate BinLoader from the app; GoldHEN requires manual activation w
 
 Run `make`, `make -C shell-feed` and `python3 tools/sync_bundled_plugin.py build/game/ps4_ambient_light.prx` before building the app with `bash companion-app/build-linux.sh`. CI downloads the fresh game build and regenerates the embedded checksum. Debug builds enable diagnostic flags and symbols; release builds omit debug-only flags. Host tests are local-only.
 
-Prior hardware results are not new validation of this build. See [v1.09 validation](V1.09_CONSOLE_VALIDATION.md) and [Shell Feed validation](v1.11-shell-feed-validation.md). Final console regression, including PS4 Pro, is required before publishing. Older technical notes may describe historical implementations.
+Prior hardware results are not new validation of this build. See [v1.09 validation](V1.09_CONSOLE_VALIDATION.md) and [Shell Feed validation](v1.11-shell-feed-validation.md). Fresh-installation and final cleanup regression results are recorded in the [release guide](../release-notes/multi-hen-v4.0.3.md#validation). PS4 Pro coverage remains outstanding. Older technical notes may describe historical implementations.

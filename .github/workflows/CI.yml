@@ -32,6 +32,10 @@ jobs:
 
       # On a tag push, the tag has to name the version the plugin says it is, so tagging v3.5.0 can't ship a...
       # More: docs/code-comments.md (.github/workflows/CI.yml:29)
+      - name: Check component version consistency
+        run: |
+          bash tools/check_release_versions.sh
+
       - name: Check tag matches plugin version
         if: startsWith(github.ref, 'refs/tags/')
         run: |

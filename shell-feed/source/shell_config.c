@@ -151,3 +151,10 @@ void shell_enabled_poll(uint64_t nowTsc, uint64_t tscHz, uint64_t *nextPollTsc)
         printf(TAG " SHELL ENABLED POLL: [shell] enabled= now %s (checked every %us, independent of config_reload_check_seconds)\n",
                g_shellEnabled ? "true" : "false", (unsigned)(ENABLED_POLL_MS / 1000u));
 }
+
+void sh_early_flags_load(void)
+{
+    ini_table_s *table = ini_table_create();
+    if (table != NULL && ini_table_read_from_file(table, AMBIENT_CONFIG_PATH)) sh_parse_aux(table);
+    if (table != NULL) ini_table_destroy(table);
+}

@@ -1,3 +1,5 @@
+> For companion v1.04, see [unified release notes](multi-hen-v4.0.3.md). Older entries below are historical.
+
 # Companion app release notes
 
 Full release notes, moved out of the [changelog](../../CHANGELOG.md), which now keeps one line per change.

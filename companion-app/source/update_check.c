@@ -85,12 +85,12 @@ static int check_app_update(char *shown, size_t shownSize)
 {
     char url[256];
     const char *acceptHdr = NULL;
-    if (!resolve_asset_url(APP_VERSION_ASSET_NAME, url, sizeof(url), &acceptHdr)) {
+    if (!resolve_asset_url_timed(APP_VERSION_ASSET_NAME, url, sizeof(url), &acceptHdr, 2000000u)) {
         printf("[update-check] app: couldn't resolve %s\n", APP_VERSION_ASSET_NAME);
         return -1;
     }
     char remote[64];
-    if (!http_download_text(url, remote, sizeof(remote), acceptHdr)) {
+    if (!http_download_text_timed(url, remote, sizeof(remote), acceptHdr, 2000000u)) {
         printf("[update-check] app: couldn't fetch %s\n", url);
         return -1;
     }
@@ -104,6 +104,9 @@ static int check_app_update(char *shown, size_t shownSize)
 // SDL_CreateThread's default stack overflowed on console at startup; do not go back to it. [docs/code-comments.md]
 #define UPDATE_CHECK_THREAD_STACK_SIZE (256 * 1024)
 
+static SDL_atomic_t g_appResultReady;
+static bool g_appResultConsumed;
+static bool g_startupAppResolved;
 static SDL_atomic_t g_updateCheckDone;      // 0 = not finished yet, 1 = finished
 static SDL_atomic_t g_updateCheckAvailable; // valid only once g_updateCheckDone == 1: bitmask of AssetId (1 << id) with a newer build
 static SDL_atomic_t g_updateCheckKnown;     // valid only once g_updateCheckDone == 1: bitmask of AssetId whose check actually got an answer
@@ -140,6 +143,10 @@ bool g_assetUpdate[ASSET_COUNT];     // last answer from the update source, for 
 static void *update_check_thread_fn(void *unused)
 {
     (void)unused;
+    int appResult = -2;
+    if (g_checkWantApp) appResult = check_app_update(g_appRemoteShown, sizeof(g_appRemoteShown));
+    SDL_AtomicSet(&g_updateCheckApp, appResult);
+    SDL_AtomicSet(&g_appResultReady, 1);
     int want = g_checkWantMask;
     int available = 0, known = 0;
     if (want & (1 << ASSET_PLUGIN)) {
@@ -157,9 +164,6 @@ static void *update_check_thread_fn(void *unused)
         if (r >= 0) known |= 1 << ASSET_PAYLOAD;
         if (r == 1) available |= 1 << ASSET_PAYLOAD;
     }
-    int appResult = -2;
-    if (g_checkWantApp) appResult = check_app_update(g_appRemoteShown, sizeof(g_appRemoteShown));
-    SDL_AtomicSet(&g_updateCheckApp, appResult);
     SDL_AtomicSet(&g_updateCheckAvailable, available);
     SDL_AtomicSet(&g_updateCheckKnown, known);
     SDL_AtomicSet(&g_updateCheckDone, 1); // set last -- this publishes the results above
@@ -168,7 +172,7 @@ static void *update_check_thread_fn(void *unused)
 
 // Fires the check off in the background.
 // More: docs/code-comments.md (companion-app/source/update_check.c:238)
-void start_background_update_check(void)
+static void start_check(bool appOnly)
 {
     // What there is to check right now: the plugin when it is installed and enabled (NONE/DISABLED have...
     // More: docs/code-comments.md (companion-app/source/update_check.c:244)
@@ -178,6 +182,7 @@ void start_background_update_check(void)
         if (g_assetPresent[ASSET_SHELL_PRX]) want |= 1 << ASSET_SHELL_PRX;
         if (active_hen != HEN_PS4HEN && g_assetPresent[ASSET_PAYLOAD])   want |= 1 << ASSET_PAYLOAD;
     }
+    if (appOnly) want = 0;
     // The app's own version is asked about once per run whatever else is installed: someone with no plugin yet,
     // or with the plugin off, still needs to hear that a newer app exists. A failed attempt is retried next time.
     bool wantApp = !g_appChecked;
@@ -191,6 +196,8 @@ void start_background_update_check(void)
     g_checkWantMask = want;
     g_checkWantApp = wantApp;
     SDL_AtomicSet(&g_updateCheckDone, 0);
+    SDL_AtomicSet(&g_appResultReady, 0);
+    g_appResultConsumed = false;
 
     OrbisPthreadAttr attr;
     if (scePthreadAttrInit(&attr) != 0) return;
@@ -209,17 +216,17 @@ void start_background_update_check(void)
     // More: docs/code-comments.md (companion-app/source/update_check.c:277)
 }
 
+void start_background_update_check(void) { start_check(false); }
+void start_startup_app_check(void) { start_check(true); }
+
 // Called once a frame from the main loop.
 // More: docs/code-comments.md (companion-app/source/update_check.c:284)
 void poll_background_update_check(void)
 {
     if (!g_updateCheckStarted) return;
-    if (!SDL_AtomicGet(&g_updateCheckDone)) return;
-
-    g_updateCheckStarted = false;
-    int available = SDL_AtomicGet(&g_updateCheckAvailable);
-    int known = SDL_AtomicGet(&g_updateCheckKnown);
-
+    if (!g_appResultConsumed && SDL_AtomicGet(&g_appResultReady)) {
+        g_appResultConsumed = true;
+        g_startupAppResolved = true;
     int appResult = SDL_AtomicGet(&g_updateCheckApp);
     if (appResult >= 0) {            // an answer replaces what we knew; "couldn't tell" leaves it alone
         g_appChecked = true;
@@ -232,6 +239,11 @@ void poll_background_update_check(void)
             // Native update dialogue is handled on the main thread.
         }
     }
+    }
+    if (!SDL_AtomicGet(&g_updateCheckDone)) return;
+    g_updateCheckStarted = false;
+    int available = SDL_AtomicGet(&g_updateCheckAvailable);
+    int known = SDL_AtomicGet(&g_updateCheckKnown);
     bool appNewer = g_appUpdateVersion[0] != '\0';
 
     if (available & (1 << ASSET_PLUGIN)) g_state.install = UI_INSTALL_UPDATE;
@@ -264,3 +276,5 @@ void poll_background_update_check(void)
 const char *app_update_version(void) { return g_appUpdateVersion; }
 
 bool update_check_busy(void) { return g_updateCheckStarted; }
+
+bool startup_app_check_resolved(void) { return g_startupAppResolved || !g_updateCheckStarted; }

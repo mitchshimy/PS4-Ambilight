@@ -36,6 +36,7 @@ static volatile int      g_statusCallDone = 0;     // [v11] one-shot latch
 
 s32 attr_module_hidden module_start(s64 argc, const void *args)
 {
+    sh_early_flags_load();
     shell_diag("MODULE_START_ENTER");
     shell_diag(" ---- begin v24 compositor hooks + sampler (pid %d) ----\n", (int)getpid());
     // One line that says exactly which build this is, so a capture can prove what was running. It is the

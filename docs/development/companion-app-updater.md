@@ -1,3 +1,5 @@
+> **v1.04 update:** The native startup prompt and HEN-specific package directories supersede the older Triangle-only flow described below. See [current release guide](../release-notes/multi-hen-v4.0.3.md#updates-and-maintenance).
+
 > Historical development reference: some paths, test fixtures and SDK details describe earlier builds. For the current build use [CI and releases](ci-and-releases.md) and [multi-HEN integration](multi-hen-integration.md).
 
 # Companion app self-updater

@@ -13,6 +13,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <errno.h>
 
 #include <SDL2/SDL.h>
 
@@ -995,79 +996,254 @@ static void poll_app_update_dialog(void)
     updateDialogOpen = true;
 }
 
-/* Preserve historical reports on collisions. Exclusive creation prevents
- * overwriting a report; verify copied bytes before removing the source. */
-static void move_report(const char *src, const char *dst)
+static const char *report_destination(const char *name)
 {
-    struct stat st, current;
-    if (lstat(src, &st) || !S_ISREG(st.st_mode)) return;
-    if (link(src, dst) == 0) { sceKernelUnlink(src); return; }
-    int in = open(src, O_RDONLY | O_NOFOLLOW);
-    if (in < 0) return;
-    int out = open(dst, O_RDWR | O_CREAT | O_EXCL, 0666);
-    if (out < 0) { close(in); return; }
-    char buf[4096], check[4096];
-    ssize_t n; bool ok = true;
-    while ((n = read(in, buf, sizeof(buf))) > 0) {
-        ssize_t off = 0;
-        while (off < n) {
-            ssize_t w = write(out, buf + off, n - off);
-            if (w <= 0) { ok = false; break; }
-            off += w;
-        }
-        if (!ok) break;
-    }
-    if (n < 0 || fsync(out) || lseek(in, 0, SEEK_SET) < 0 || lseek(out, 0, SEEK_SET) < 0) ok = false;
-    while (ok && (n = read(in, buf, sizeof(buf))) > 0) {
-        ssize_t off = 0;
-        while (off < n) {
-            ssize_t r = read(out, check + off, n - off);
-            if (r <= 0) { ok = false; break; }
-            off += r;
-        }
-        if (ok && memcmp(buf, check, n)) ok = false;
-    }
-    if (n < 0 || read(out, check, 1) != 0) ok = false;
-    if (fstat(in, &current) || current.st_size != st.st_size || current.st_mtime != st.st_mtime) ok = false;
-    if (close(out)) ok = false;
-    close(in);
-    if (ok && !lstat(src, &current) && current.st_ino == st.st_ino && current.st_size == st.st_size && current.st_mtime == st.st_mtime) sceKernelUnlink(src);
-    /* On failure preserve the source. Keep the exclusive copy as evidence;
-     * never delete a destination that another component may now be using. */
+    size_t n = strlen(name);
+    if (!strcmp(name,"ps4_ambient_loadlog.txt") || !strcmp(name,"ps4_ambient_earlylog.txt") ||
+        !strcmp(name,"update-game.log") || !strcmp(name,"update-shell.log") ||
+        !strcmp(name,"ps4_shell_feed_phase13.log")) return AMB_DEBUG;
+    if (!strcmp(name,"hen_detection.txt") || !strcmp(name,"inject_result.txt") ||
+        !strcmp(name,"load_results.txt")) return AMB_DIAGNOSTICS;
+    if (!strncmp(name,"ps4_ambient_report_",sizeof("ps4_ambient_report_")-1) && n > 22 && !strcmp(name+n-4,".txt")) return AMB_REPORTS;
+    if ((!strncmp(name,"ps4_ambient_capture_",sizeof("ps4_ambient_capture_")-1) || !strncmp(name,"shell_probe_v17_",sizeof("shell_probe_v17_")-1)) &&
+        n > 4 && (!strcmp(name+n-4,".bin") || !strcmp(name+n-4,".raw"))) return AMB_CAPTURES;
+    return NULL;
 }
 
-static void migrate_reports(void)
+/* Recognize only numeric legacy suffixes on known report names. */
+static const char *legacy_report_destination(const char *name, char canonical[256])
 {
-    DIR *dir = opendir(AMB_ROOT);
-    if (!dir) return;
-    struct dirent *entry;
-    while ((entry = readdir(dir)) != NULL) {
-        const char *name = entry->d_name, *dest = NULL;
-        size_t n = strlen(name);
-        if (!strcmp(name, "ps4_ambient_loadlog.txt") || !strcmp(name, "ps4_ambient_earlylog.txt") ||
-            !strcmp(name, "update-game.log") || !strcmp(name, "update-shell.log") ||
-            !strcmp(name, "ps4_shell_feed_phase13.log")) dest = AMB_DEBUG;
-        else if (!strcmp(name, "hen_detection.txt") || !strcmp(name, "inject_result.txt") ||
-                 !strcmp(name, "load_results.txt")) dest = AMB_DIAGNOSTICS;
-        else if (!strncmp(name, "ps4_ambient_report_", sizeof("ps4_ambient_report_")-1) && n > 23 && !strcmp(name+n-4, ".txt")) dest = AMB_REPORTS;
-        else if ((!strncmp(name, "ps4_ambient_capture_", sizeof("ps4_ambient_capture_")-1) || !strncmp(name, "shell_probe_v17_", sizeof("shell_probe_v17_")-1)) &&
-                 n > 4 && (!strcmp(name+n-4, ".bin") || !strcmp(name+n-4, ".raw"))) dest = AMB_CAPTURES;
-        if (!dest) continue;
-        char src[512], dst[512];
-        if (snprintf(src,sizeof(src),"%s/%s",AMB_ROOT,name) >= sizeof(src) ||
-            snprintf(dst,sizeof(dst),"%s/%s",dest,name) >= sizeof(dst)) continue;
-        APP_MKDIR(AMB_REPORTS);
-        APP_MKDIR(dest);
-        move_report(src,dst);
+    const char *suffix=strstr(name,".legacy-");
+    if(!suffix || !suffix[8] || strspn(suffix+8,"0123456789")!=strlen(suffix+8)) return NULL;
+    size_t n=(size_t)(suffix-name);
+    if(n>=256) return NULL;
+    memcpy(canonical,name,n); canonical[n]=0;
+    return report_destination(canonical);
+}
+
+typedef struct { char src[512], dst[512]; bool duplicateOnly; } MaintenanceItem;
+static bool add_report(MaintenanceItem **items, size_t *count, const char *root, const char *name, const char *dest, FILE *log)
+{
+    MaintenanceItem item={0};
+    struct stat st;
+    if (snprintf(item.src,sizeof(item.src),"%s/%s",root,name) >= sizeof(item.src) ||
+        snprintf(item.dst,sizeof(item.dst),"%s/%s",dest,name) >= sizeof(item.dst)) return false;
+    int rc=sceKernelStat(item.src,&st);
+    if (rc<0) { if ((uint32_t)rc==0x80020002u) return true; if(log) fprintf(log,"[SCAN ERROR] sceKernelStat %s: 0x%08x\n",item.src,(unsigned)rc); return false; }
+    if (!S_ISREG(st.st_mode)) return true;
+    MaintenanceItem *next = realloc(*items, (*count+1)*sizeof(item));
+    if (!next) return false;
+    *items=next; next[(*count)++]=item; return true;
+}
+
+/* Compare complete streams, including EOF, without relying on stat padding. */
+static bool same_report(const char *a, const char *b)
+{
+    int x=sceKernelOpen(a,0x100,0), y=sceKernelOpen(b,0x100,0);
+    bool equal=false; char buf[4096], check[4096];
+    if(x>=0 && y>=0) for(;;) {
+        ssize_t n=(ssize_t)sceKernelRead(x,buf,sizeof(buf));
+        if(n<0) break;
+        if(!n) { equal=(ssize_t)sceKernelRead(y,check,1)==0; break; }
+        ssize_t off=0;
+        while(off<n) { ssize_t r=(ssize_t)sceKernelRead(y,check+off,n-off); if(r<=0) break; off+=r; }
+        if(off!=n || memcmp(buf,check,n)) break;
     }
-    closedir(dir);
-    /* Older Shell Feed diagnostics were outside the Ambilight root. */
-    struct stat old_shell;
-    if (!lstat("/data/ps4_shell_feed_phase13.log", &old_shell) && S_ISREG(old_shell.st_mode)) {
-        APP_MKDIR(AMB_REPORTS);
-        APP_MKDIR(AMB_DEBUG);
-        move_report("/data/ps4_shell_feed_phase13.log", AMB_DEBUG "/ps4_shell_feed_phase13.log");
+    if(x>=0) sceKernelClose(x);
+    if(y>=0) sceKernelClose(y);
+    return equal;
+}
+
+static bool move_report(const MaintenanceItem *item, FILE *log)
+{
+    char dst[600]; struct stat st={0}, current={0};
+    int rc=sceKernelStat(item->src,&st), out=-1, in=-1;
+    const char *op="stat source"; bool ok=false, reserved=false;
+    if(rc<0 || !S_ISREG(st.st_mode)) goto done;
+    for(unsigned i=0;i<10000;i++) {
+        if(i) snprintf(dst,sizeof(dst),"%s.legacy-%u",item->dst,i);
+        else snprintf(dst,sizeof(dst),"%s",item->dst);
+        op="reserve destination";
+        out=sceKernelOpen(dst,0x0002|0x0200|0x0800,0666); rc=out;
+        if(out>=0) { reserved=true; break; }
+        if((uint32_t)rc!=0x80020011u) goto done;
+        /* Preserve conflicts; reuse only a verified identical regular file. */
+        struct stat existing={0};
+        if(sceKernelStat(dst,&existing)==0 && S_ISREG(existing.st_mode) && same_report(item->src,dst)) {
+            op="recheck duplicate source";
+            if((rc=sceKernelStat(item->src,&current))<0 || current.st_ino!=st.st_ino || current.st_size!=st.st_size || current.st_mtime!=st.st_mtime) goto done;
+            op="remove identical legacy source";
+            if((rc=sceKernelUnlink(item->src))<0) goto done;
+            if(log) fprintf(log,"[OK] Identical destination reused: %s\n",dst);
+            ok=true; goto done;
+        }
     }
+    if(!reserved) goto done;
+    op="close reservation"; rc=sceKernelClose(out); out=-1; if(rc<0) goto done;
+    op="native rename"; rc=sceKernelRename(item->src,dst);
+    if(rc==0) {
+        reserved=false;
+        op="verify renamed destination";
+        if((rc=sceKernelStat(dst,&current))<0 || !S_ISREG(current.st_mode)) goto done;
+        op="verify original absent"; rc=sceKernelStat(item->src,&current);
+        if((uint32_t)rc!=0x80020002u) goto done;
+        if(log) fprintf(log,"[OK] Native rename: %s\n",dst);
+        ok=true; goto done;
+    }
+    if(log) fprintf(log,"[FALLBACK] Rename rc=0x%08x; copying to reserved destination\n",(unsigned)rc);
+    op="open fallback source"; in=sceKernelOpen(item->src,0x100,0); rc=in; if(in<0) goto done;
+    op="open fallback destination"; out=sceKernelOpen(dst,0x0002|0x100,0); rc=out; if(out<0) goto done;
+    char buf[4096]; ssize_t n;
+    op="copy fallback";
+    while((n=(ssize_t)sceKernelRead(in,buf,sizeof(buf)))>0) {
+        ssize_t off=0;
+        while(off<n) { ssize_t w=(ssize_t)sceKernelWrite(out,buf+off,n-off); if(w<=0) { rc=(int)w; goto done; } off+=w; }
+    }
+    if(n<0) { rc=(int)n; goto done; }
+    op="sync fallback"; if((rc=sceKernelFsync(out))<0) goto done;
+    op="close fallback"; rc=sceKernelClose(out); out=-1; if(rc<0) goto done;
+    op="verify fallback bytes"; if(!same_report(item->src,dst)) { rc=-1; goto done; }
+    op="recheck fallback source";
+    if((rc=sceKernelStat(item->src,&current))<0 || current.st_ino!=st.st_ino || current.st_size!=st.st_size || current.st_mtime!=st.st_mtime) goto done;
+    op="unlink verified source"; if((rc=sceKernelUnlink(item->src))<0) goto done;
+    reserved=false; ok=true;
+    if(log) fprintf(log,"[OK] Verified fallback copy: %s\n",dst);
+done:
+    if(out>=0) sceKernelClose(out);
+    if(in>=0) sceKernelClose(in);
+    if(reserved) { int cleanup=sceKernelUnlink(dst); if(log) fprintf(log,"[CLEANUP] Reserved destination %s rc=0x%08x\n",dst,(unsigned)cleanup); }
+    if(log) { if(ok) fprintf(log,"[OK] Original removed: %s\n",item->src); else fprintf(log,"[ERROR] %s (operation=%s, rc=0x%08x); inspect source and destination\n",item->src,op,(unsigned)rc); fflush(log); }
+    return ok;
+}
+
+/* Only compare recognized legacy suffixes against their canonical report.
+ * Different historical reports are deliberately retained. */
+static bool scan_report_duplicates(MaintenanceItem **items, size_t *count, const char *root)
+{
+    DIR *dir=opendir(root);
+    if(!dir) return false;
+    struct dirent *entry; bool ok=true;
+    while((entry=readdir(dir))) {
+        const char *suffix=strstr(entry->d_name,".legacy-");
+        if(!suffix || !suffix[8] || strspn(suffix+8,"0123456789")!=strlen(suffix+8)) continue;
+        char name[256]; size_t n=(size_t)(suffix-entry->d_name);
+        if(n>=sizeof(name)) continue;
+        memcpy(name,entry->d_name,n); name[n]=0;
+        const char *dest=report_destination(name);
+        if(!dest || strcmp(dest,root)) continue;
+        MaintenanceItem item={0}; item.duplicateOnly=true;
+        if(snprintf(item.src,sizeof(item.src),"%s/%s",root,entry->d_name)>=sizeof(item.src) ||
+           snprintf(item.dst,sizeof(item.dst),"%s/%s",root,name)>=sizeof(item.dst)) continue;
+        struct stat a={0}, b={0};
+        if(sceKernelStat(item.src,&a)<0 || sceKernelStat(item.dst,&b)<0 ||
+           !S_ISREG(a.st_mode) || !S_ISREG(b.st_mode) || a.st_size!=b.st_size || !same_report(item.src,item.dst)) continue;
+        MaintenanceItem *next=realloc(*items,(*count+1)*sizeof(item));
+        if(!next) { ok=false; break; }
+        *items=next; next[(*count)++]=item;
+    }
+    closedir(dir); return ok;
+}
+
+static bool remove_report_duplicate(const MaintenanceItem *item, FILE *log)
+{
+    struct stat a={0}, b={0}, aa={0}, bb={0};
+    if(sceKernelStat(item->src,&a)<0 || sceKernelStat(item->dst,&b)<0 ||
+       !S_ISREG(a.st_mode) || !S_ISREG(b.st_mode) || !same_report(item->src,item->dst) ||
+       sceKernelStat(item->src,&aa)<0 || sceKernelStat(item->dst,&bb)<0 ||
+       a.st_ino!=aa.st_ino || a.st_size!=aa.st_size || a.st_mtime!=aa.st_mtime ||
+       b.st_ino!=bb.st_ino || b.st_size!=bb.st_size || b.st_mtime!=bb.st_mtime) {
+        if(log) fprintf(log,"[SAFE] Duplicate changed or could not be verified: %s\n",item->src);
+        return false;
+    }
+    int rc=sceKernelUnlink(item->src);
+    if(log) fprintf(log,"[%s] Duplicate removal %s rc=0x%08x\n",rc==0?"OK":"ERROR",item->src,(unsigned)rc);
+    return rc==0;
+}
+
+/* Keep the native dialog serviced while its animation settles. */
+static bool maintenance_wait(uint32_t ms)
+{
+    uint32_t start=SDL_GetTicks();
+    do {
+        if(sceMsgDialogUpdateStatus()!=ORBIS_COMMON_DIALOG_STATUS_RUNNING) return false;
+        SDL_PumpEvents();
+        SDL_Delay(16);
+    } while(SDL_GetTicks()-start<ms);
+    return true;
+}
+
+static bool migrate_reports(void)
+{
+    MaintenanceItem *items=NULL; size_t count=0, failures=0;
+    APP_MKDIR(AMB_REPORTS); APP_MKDIR(AMB_DEBUG); APP_MKDIR(AMB_DIAGNOSTICS); APP_MKDIR(AMB_CAPTURES);
+    FILE *log=fopen(AMB_DIAGNOSTICS "/maintenance.log","a");
+    DIR *dir=opendir(AMB_ROOT); struct dirent *entry;
+    if(dir) {
+        while((entry=readdir(dir))) {
+            char canonical[256];
+            const char *dest=report_destination(entry->d_name);
+            bool legacy=false;
+            if(!dest) { dest=legacy_report_destination(entry->d_name,canonical); legacy=dest!=NULL; }
+            if(dest) {
+                size_t before=count;
+                if(!add_report(&items,&count,AMB_ROOT,entry->d_name,dest,log)) failures++;
+                else if(count>before && legacy)
+                    snprintf(items[before].dst,sizeof(items[before].dst),"%s/%s",dest,canonical);
+            }
+        }
+        closedir(dir);
+    } else { failures++; if(log) fprintf(log,"[SCAN ERROR] opendir %s errno=%d\n",AMB_ROOT,errno); }
+    if(!add_report(&items,&count,"/data","ps4_shell_feed_phase13.log",AMB_DEBUG,log)) failures++;
+    const char *const reportDirs[]={AMB_REPORTS,AMB_DEBUG,AMB_DIAGNOSTICS,AMB_CAPTURES};
+    for(size_t i=0;i<sizeof(reportDirs)/sizeof(reportDirs[0]);i++)
+        if(!scan_report_duplicates(&items,&count,reportDirs[i])) failures++;
+    if(!count && !failures) { free(items); if(log) fclose(log); return true; }
+    if(log) { fprintf(log,"[START] Directory maintenance: %zu candidates, %zu scan failures\n",count,failures); fflush(log); }
+    OrbisMsgDialogParam param={0}; OrbisMsgDialogProgressBarParam progress={0};
+    param.baseParam.size=sizeof(param.baseParam);
+    param.baseParam.magic=(uint32_t)(ORBIS_COMMON_DIALOG_MAGIC_NUMBER+(uintptr_t)&param.baseParam);
+    param.size=sizeof(param); param.mode=ORBIS_MSG_DIALOG_MODE_PROGRESS_BAR; param.userId=g_userId;
+    progress.barType=ORBIS_MSG_DIALOG_PROGRESSBAR_TYPE_PERCENTAGE;
+    progress.msg="Organizing Ambilight files...\nPlease do not close the application."; param.progBarParam=&progress;
+    bool native=false; size_t processed=0;
+    if(count && sceSysmoduleLoadModule(ORBIS_SYSMODULE_MESSAGE_DIALOG)>=0 && sceMsgDialogInitialize()>=0) {
+        native=sceMsgDialogOpen(&param)>=0; if(!native) sceMsgDialogTerminate();
+    }
+    if(count && !native) { if(log) fprintf(log,"[ERROR] Native progress dialogue unavailable; deferred\n"); failures++; }
+    uint32_t opened=SDL_GetTicks();
+    bool ready=false;
+    if(native) {
+        while(SDL_GetTicks()-opened<2000u) {
+            if(sceMsgDialogUpdateStatus()==ORBIS_COMMON_DIALOG_STATUS_RUNNING) { ready=true; break; }
+            SDL_PumpEvents(); SDL_Delay(16);
+        }
+        if(ready) ready=maintenance_wait(1000);
+        if(!ready) { failures++; if(log) fprintf(log,"[ERROR] Progress dialogue not ready; deferred\n"); }
+    }
+    for(size_t i=0;ready && i<count;i++) {
+        if(log) { fprintf(log,"[SCAN] Legacy report detected\n[MOVE] %s -> %s\n",items[i].src,items[i].dst); fflush(log); }
+        if(sceMsgDialogUpdateStatus()!=ORBIS_COMMON_DIALOG_STATUS_RUNNING) { failures++; break; }
+        sceMsgDialogProgressBarSetMsg(0,"Relocating Ambilight reports... Please do not close the application.");
+        if(!(items[i].duplicateOnly ? remove_report_duplicate(&items[i],log) : move_report(&items[i],log))) failures++;
+        processed++;
+        unsigned percent=(unsigned)((i+1)*100/count);
+        if(native) { sceMsgDialogProgressBarSetValue(0,percent); sceMsgDialogUpdateStatus(); }
+        SDL_Delay(16);
+    }
+    if(native) {
+        if(ready) {
+            sceMsgDialogProgressBarSetMsg(0,failures ? "Maintenance incomplete. See maintenance.log." : "Ambilight file maintenance complete.");
+            uint32_t elapsed=SDL_GetTicks()-opened;
+            maintenance_wait(elapsed<2000u ? 3000u-elapsed : 1000u);
+        }
+        sceMsgDialogClose(); sceMsgDialogTerminate();
+    }
+    g_dirty=true;
+    bool logged=log!=NULL;
+    if(log) { fprintf(log,"[END] %zu processed, %zu failures\n",processed,failures); if(fclose(log)) logged=false; }
+    free(items);
+    if(failures || !logged) set_status("Maintenance incomplete; see reports/diagnostics/maintenance.log.",true);
+    return !failures && logged;
 }
 
 int main(void)
@@ -1076,20 +1252,8 @@ int main(void)
 
     // Everything of ours lives in one folder; make it before the first read or write of any file in it.
     APP_MKDIR(APP_DATA_DIR);
-    migrate_reports();
     static const char installedVersion[] = APP_VERSION "\n";
     APP_MKDIR(AMB_STATE);
-    /* Seed missing organized state from the old files without removing them. */
-    static const char *const legacyState[] = {
-        "update-game.time", "update-game-attempt.time", "update-shell.time",
-        "update-shell-attempt.time"
-    };
-    for (size_t i = 0; i < sizeof(legacyState)/sizeof(legacyState[0]); ++i) {
-        char src[160], dst[160];
-        snprintf(src,sizeof(src),"%s/%s",AMB_ROOT,legacyState[i]);
-        snprintf(dst,sizeof(dst),"%s/%s",AMB_STATE,legacyState[i]);
-        link(src,dst); /* never replaces an existing file */
-    }
     /* Keep the old reader working during mixed-version upgrades. */
     write_file_atomic(AMB_APP_VERSION_LEGACY, installedVersion, sizeof(installedVersion)-1);
     if (!write_file_atomic(AMB_APP_VERSION,
@@ -1113,6 +1277,9 @@ int main(void)
         printf("[main] SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
+
+    /* Start the app-only check before Home initialization; assets are queued later. */
+    start_startup_app_check();
 
     SDL_Window *window = SDL_CreateWindow("PS4 Ambilight", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
                                            FRAME_WIDTH, FRAME_HEIGHT, 0);
@@ -1218,7 +1385,9 @@ int main(void)
     int commonDialogRet = sceCommonDialogInitialize();
     printf("[main] sceCommonDialogInitialize() = %d\n", commonDialogRet);
 
-    start_background_update_check();
+    bool startupAssetsPending=true;
+    bool maintenancePending=true;
+    uint32_t maintenanceHomeStart=SDL_GetTicks();
     uint32_t lastTicksMs = SDL_GetTicks();
 
     // Only input and drawing run fast; network, files, lease and update check keep their old 30 Hz cadence,
@@ -1245,6 +1414,21 @@ int main(void)
             if (ev.type == SDL_QUIT) running = false;
         }
 
+        if (!running) break;
+        if (g_appBackgrounded || g_state.screen != UI_SCREEN_HOME) maintenancePending=false;
+        poll_background_update_check();
+        poll_app_update_dialog();
+        if (maintenancePending && (startup_app_check_resolved() || nowMs-maintenanceHomeStart>=5000u) && !updateDialogOpen &&
+            !sceCommonDialogIsUsed() && !g_appBackgrounded && g_state.screen == UI_SCREEN_HOME && !g_state.testRunning) {
+            maintenancePending=false;
+            if (!g_state.appUpdateVersion[0] && !g_state.appPkgPath[0]) migrate_reports();
+            pad_flush(SDL_GetTicks());
+        }
+        if (startupAssetsPending && !maintenancePending && !updateDialogOpen && !update_check_busy()) {
+            startupAssetsPending=false;
+            start_background_update_check();
+        }
+
         // ---- controller: every sample since the last pass, oldest first ----
         if (g_padHandle >= 0) {
             // While the on-screen keyboard is up, this app's own D-Pad-driven input has to sit out so...
@@ -1264,6 +1448,7 @@ int main(void)
                 for (int i = 0; i < ne; i++) {
                     if (pe[i].options) running = false;
                     if (commonDialogUsed) continue;      // edges are still tracked above, just not acted on
+                    if (pe[i].up || pe[i].down || pe[i].left || pe[i].right || pe[i].crossUp || pe[i].triangle || pe[i].circle || pe[i].square || pe[i].l1 || pe[i].r1) maintenancePending=false;
                     uint32_t h0 = SDL_GetTicks();
                     if (g_state.screen == UI_SCREEN_HOME)
                         handle_home_input(pe[i].up, pe[i].down, pe[i].left, pe[i].right, pe[i].crossUp, pe[i].triangle);
@@ -1289,8 +1474,6 @@ int main(void)
             lastServiceMs = nowMs;
             g_profStage = FP_POLL;
 
-            poll_background_update_check();
-            poll_app_update_dialog();
             if (setupReturnPending && g_state.shellFeedRunning) setup_return_if_repaired();
 
             if (ime_is_open()) {
