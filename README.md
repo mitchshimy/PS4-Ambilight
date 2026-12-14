@@ -12,7 +12,7 @@ YouTube as well as in games.
 ```
 PS4 game or app (Netflix, YouTube, ...)
    |
-PS4-Ambilight plugin (GoldHEN / NexHEN / ps4HEN)
+PS4-Ambilight plugin (GoldHEN / nexHEN / ps4HEN)
    |   DDP over your network
 WLED controller
    |
@@ -30,7 +30,7 @@ LED strip
 
 ## What you need
 
-- A PS4 running GoldHEN, NexHEN or ps4HEN
+- A PS4 running GoldHEN, nexHEN or ps4HEN
 - A WLED controller with an LED strip, on the same network as the PS4
 - The companion app `.pkg` from [Releases](../../releases)
 
@@ -46,16 +46,16 @@ installs from the same app.
 ## HEN compatibility
 
 The same companion package and independent game
-plugin also support NexHEN and ps4HEN; you do not need a separate build for each HEN.
+plugin also support nexHEN and ps4HEN; you do not need a separate build for each HEN.
 
-| Feature | GoldHEN | NexHEN | ps4HEN |
+| Feature | GoldHEN | nexHEN | ps4HEN |
 |---|---|---|---|
 | Game and streaming-app capture | Supported | Supported | Supported |
 | Companion installation and plugin registration | Supported | Supported | Supported |
-| Optional Shell feed | Supported | Supported | Not supported |
+| Optional Shell feed | Supported | Supported | Manual payload delivery |
 | BinLoader for starting Shell feed | Enable manually when prompted | Companion can enable it | Not available |
-| Shell feed startup configuration in companion | Supported | Supported (manual start validated) | Not supported |
-| Native payload startup | AutoRun | Toolbox: Load at Startup (Ambilight startup not yet validated) | Not supported by this project |
+| Shell feed startup configuration in companion | Supported | Supported (automatic startup validated) | Not available |
+| Native payload startup | AutoRun | Toolbox: Load at Startup (validated) | Not supported by this project |
 
 ## Tested on
 
@@ -67,7 +67,7 @@ The unified release has passed user-reported fresh-installation and regression t
 | PS4 firmware (shell feed + standalone payload) | 9.00, 12.52, and 11.02 (reported on a PS4 Pro) |
 | PS4 Pro | works in Red Dead Redemption, Devil May Cry 5, NFS Hot Pursuit Remastered, YouTube and Netflix (v4.0.2, one console). Tekken 7 stays dark and Street Fighter 6 flickers. See [Reporting a game](#reporting-a-game) |
 | GoldHEN | 2.4b18.9, 2.4b18.10 and 2.4b18.12 |
-| NexHEN | Fresh installation, game capture, manual Shell Feed startup and update notices validated; exact HEN version not recorded |
+| nexHEN | Fresh installation, game capture, manual and automatic Shell Feed startup and update notices validated; exact HEN version not recorded |
 | ps4HEN | 2.2.0 BETA: detection and game capture validated; fresh installation passed |
 | LED strip | WS2812B, 229 LEDs (73 top, 41 right, 73 bottom, 42 left), starting at the bottom left and running clockwise |
 | Controller | WLED, latest release |
@@ -119,12 +119,12 @@ on your network. If you try a different firmware, HEN version or strip, a note i
 **Enable Plugins Loader**. Close any running game or app first. The companion checks this switch
 and prompts you if it is off.
 
-**NexHEN:** Load NexHEN normally. The companion installs the plugin and registers it for every
-title through NexHEN's plugin service. You can inspect the registration in Toolbox under
+**nexHEN:** Load nexHEN normally. The companion installs the plugin and registers it for every
+title through nexHEN's plugin service. You can inspect the registration in Toolbox under
 **Plugin Autoload**.
 
 **ps4HEN:** Load ps4HEN normally. The companion installs and registers the game plugin in
-ps4HEN's own plugin registry. Shell feed is unavailable; no BinLoader setup is needed.
+ps4HEN's own plugin registry. Shell feed is available through manual payload delivery; no companion BinLoader setup is needed.
 
 ### Install and configure Ambilight
 
@@ -171,8 +171,8 @@ never mentions the loader and a game still shows nothing, the settings file may 
 (an older GoldHEN): Home only acts when the file says the loader is off. Check the switch in
 GoldHEN's menu, and if the plugin still doesn't load after turning it on, restart GoldHEN.
 
-**NexHEN or ps4HEN: the plugin is not enabled.**
-Use **Enable** on Home to register the installed plugin. If registration fails, check NexHEN's
+**nexHEN or ps4HEN: the plugin is not enabled.**
+Use **Enable** on Home to register the installed plugin. If registration fails, check nexHEN's
 Plugin Autoload page or ps4HEN's native Plugin Manager, respectively, and retry. GoldHEN's
 Plugin Loader switch does not apply to these HENs.
 
@@ -225,9 +225,9 @@ installing, updating, repairing or enabling, the button on Home does that instea
 comes back once it's done. Turning the Shell feed switch off removes its part of that check.
 
 **Autoload at boot won't turn on.**
-On GoldHEN and NexHEN, pressing the row says what is missing, in this order: the Shell feed switch is off, the plugin
+On GoldHEN and nexHEN, pressing the row says what is missing, in this order: the Shell feed switch is off, the plugin
 isn't installed or isn't enabled, or the shell feed files aren't installed yet. Fix that from
-**Home**, then press it again. Disabling autoload does not stop an already running payload. On NexHEN, use Toolbox if the companion cannot update the registry.
+**Home**, then press it again. Disabling autoload does not stop an already running payload. On nexHEN, use Toolbox if the companion cannot update the registry.
 
 **The strip flickers between two sources while the companion app is open.**
 That was the app and the shell feed both sending. With the Shell feed switch on, the app claims the
@@ -290,35 +290,35 @@ at a combination.
 The plugin lights the strip while a game or streaming app is on screen. The **shell feed**,
 [`shell-feed/`](shell-feed/README.md), is a second plugin that lights it from the PS4's own Home
 screen, Settings and quick menu the rest of the time, and steps aside whenever a game starts. It is
-**off by default**, available on GoldHEN and NexHEN, and is confirmed working on firmware **9.00, 11.02 and 12.52** with the current standalone payload
+**off by default**, available on GoldHEN, nexHEN and ps4HEN, and is confirmed working on firmware **9.00, 11.02 and 12.52** with the current standalone payload
 ([support matrix](shell-feed/docs/support-matrix.md)). With it off, the companion app does nothing
 shell-related at all.
 
 1. Open **Set up** and go to the **Shell feed** card. Turn **Shell feed** on and press **Save
    setup**.
 2. If installation or repair is needed, the app redirects you to Home and returns to Set up after successful completion when you came from Set up. On **Home** a **Shell feed** banner appears next to the plugin's. Press the main button. It
-   reads **Install shell feed**, or **Install all (3)** if the plugin isn't installed either. It
+   reads **Install shell feed**, or **Install all (n)** if other components are missing. It
    downloads `ps4_shell_feed.prx` into `/data/ps4-ambilight` and the Ambilight payload `ps4-ambilight.bin`
-   into `/data/payloads` on GoldHEN or `/data/nexHEN/payloads` on NexHEN (folders are created if missing), and checks each file's SHA-256
-   before keeping it. The app then reads **Shell feed installed**.
-3. Start Shell feed from Home:
+   into `/data/payloads` on GoldHEN or `/data/nexHEN/payloads` on nexHEN (folders are created if missing), and checks each file's SHA-256
+   before keeping it. On ps4HEN only the Shell Feed PRX is managed; obtain the BIN separately from Releases. The app then reads **Shell feed installed**.
+3. Start Shell feed using the method for your HEN:
    - **GoldHEN:** If BinLoader is disabled, the app shows an error and a native PS4 notification.
      Enable BinLoader in GoldHEN yourself, then retry.
-   - **NexHEN:** Press **Enable BinLoader & Start Shell feed** if prompted. The companion can
+   - **nexHEN:** Press **Enable BinLoader & Start Shell feed** if prompted. The companion can
      enable BinLoader and start the feed in one action.
-   - **ps4HEN:** Shell feed is not supported. Use the game plugin alone.
+   - **ps4HEN:** After completing installation, send `ps4-ambilight.bin` externally using a compatible payload sender. The companion does not send or autoload it.
 
 
-The main button keeps the three files current afterwards:
+The main button keeps the managed files current afterwards (only the game and Shell Feed PRXs on ps4HEN):
 
 | Home shows | Button | Meaning |
 |---|---|---|
-| Shell feed not installed | **Install shell feed** | neither file is on the console |
-| Shell feed needs repair | **Repair shell feed** | one of the two is missing |
+| Shell feed not installed | **Install shell feed** | required Shell Feed files are absent |
+| Shell feed needs repair | **Repair shell feed** | a required file is missing |
 | Shell feed update available | **Update shell feed** | a file differs from the published build |
 | any mix with the plugin | **Install all (n)** / **Update all (n)** | everything pending, plugin first |
 
-The app checks for updates in the background and offers a native download prompt when a newer app is found. Accept it or use the Home update action to download the verified package. The app saves it to `/data/pkgs` on NexHEN or `/data/pkg` on other HENs, removes older Ambilight packages only after successful verification, and displays an update-ready notification. Install the package manually using your HEN's package installer. Offline, download the package from [Releases](../../releases) instead.
+The app prioritizes its own update check at startup and offers a native download prompt when a newer app is found. Accept it or use the Home update action to download the verified package. The app saves it to `/data/pkgs` on nexHEN or `/data/pkg` on other HENs, removes older Ambilight packages only after successful verification, and displays an update-ready notification. Install the package manually using your HEN's package installer. Offline, download the package from [Releases](../../releases) instead.
 
 Existing installations may show a short native maintenance dialogue on startup to organize old reports. No separate checking screen is used. See [updates and storage](docs/release-notes/multi-hen-v4.0.3.md).
 
@@ -333,12 +333,12 @@ and press **Save setup**: it stops, and the files stay installed.
 files are installed. This configures GoldHEN's AutoRun list. See [loading details](shell-feed/docs/loading.md)
 for the native Payloader and recovery instructions.
 
-**NexHEN:** NexHEN has its own **Toolbox > Load at Startup** page and supports the entry
+**nexHEN:** nexHEN has its own **Toolbox > Load at Startup** page and supports the entry
 `ps4-ambilight.bin?autoload` in `/data/nexHEN/payloads.ini`. The companion already installs the
-payload in NexHEN's payload directory. Enable **Autoload at boot** in Set up to configure this entry through NexHEN's native daemon. Enabling also attempts to start the payload immediately; disabling only changes startup behaviour.
-Automatic Shell feed startup through NexHEN has been confirmed working on the console.
+payload in nexHEN's payload directory. Enable **Autoload at boot** in Set up to configure this entry through nexHEN's native daemon. Enabling also attempts to start the payload immediately; disabling only changes startup behaviour.
+Automatic Shell feed startup through nexHEN has been confirmed working on the console.
 
-**ps4HEN:** No Shell feed startup configuration is needed.
+**ps4HEN:** Automatic startup is unavailable; send the payload manually after each reboot when needed.
 
 To try the install flow without publishing a release, serve the files from your PC with
 [`tools/serve_local_release.py`](tools/serve_local_release.py), see
@@ -352,8 +352,8 @@ The game plugin and startup payload use the active HEN's own directories:
 | HEN | Game plugin directory | Plugin registry | Shell feed payload directory |
 |---|---|---|---|
 | GoldHEN | `/data/GoldHEN/plugins` | `/data/GoldHEN/plugins.ini` | `/data/payloads` |
-| NexHEN | `/data/nexHEN/plugins` | `/data/nexHEN/plugins.ini` | `/data/nexHEN/payloads` |
-| ps4HEN | `/data/hen/plugins` | `/data/hen/plugins.ini` | Not applicable |
+| nexHEN | `/data/nexHEN/plugins` | `/data/nexHEN/plugins.ini` | `/data/nexHEN/payloads` |
+| ps4HEN | `/data/hen/plugins` | `/data/hen/plugins.ini` | Not managed; external payload delivery |
 
 The game plugin is `ps4_ambient_light.prx`; the optional Shell feed files are
 `/data/ps4-ambilight/ps4_shell_feed.prx` and `ps4-ambilight.bin` in the payload directory above.

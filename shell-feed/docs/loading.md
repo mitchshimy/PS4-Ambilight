@@ -8,7 +8,7 @@ runbook unchanged at Stage A, since Stage A changes packaging, not behaviour.
 
 ## Current companion workflow
 
-On NexHEN, Home can enable BinLoader and start Shell Feed. On GoldHEN, enable BinLoader manually when prompted; the app displays a native notification and an in-app error. ps4HEN does not support Shell Feed. The GoldHEN AutoRun instructions and historical test evidence below remain specific to GoldHEN.
+On nexHEN, Home can enable BinLoader and start Shell Feed. On GoldHEN, enable BinLoader manually when prompted; the app displays a native notification and an in-app error. On ps4HEN, enable Shell Feed in Set up, complete Home installation and send `ps4-ambilight.bin` externally. The companion manages only the Shell Feed PRX on ps4HEN. GoldHEN and nexHEN support automatic startup when configured; ps4HEN does not. The GoldHEN AutoRun instructions and historical test evidence below remain specific to GoldHEN.
 
 ## GoldHEN AutoRun
 

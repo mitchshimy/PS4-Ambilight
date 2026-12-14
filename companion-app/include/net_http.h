@@ -35,4 +35,6 @@ const char *net_dev_base_url(void);
 
 bool http_download_text_timed(const char *, char *, size_t, const char *, unsigned);
 bool resolve_asset_url_timed(const char *, char *, size_t, const char **, unsigned);
+// Caller owns the initially NULL cache and frees it after a single check with a fixed source.
+bool resolve_asset_url_cached(const char *, char *, size_t, const char **, unsigned, char **);
 #endif

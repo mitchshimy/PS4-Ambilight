@@ -1,6 +1,6 @@
-> **Current release:** v1.04. See the [unified release guide](../docs/release-notes/multi-hen-v4.0.3.md) for current setup, native update prompts, manual package installation and maintenance. The implementation notes below include historical behaviour; the current guide takes precedence.
+> **Current release:** v1.03. See the [unified release guide](../docs/release-notes/multi-hen-v4.0.3.md) for current setup, native update prompts, manual package installation and maintenance. The implementation notes below include historical behaviour; the current guide takes precedence.
 
-> v1.04 supports GoldHEN, NexHEN and ps4HEN. The bundled game plugin is installed for the active HEN. Shell Feed is supported on GoldHEN and NexHEN only; GoldHEN requires manual BinLoader activation, while NexHEN supports app-assisted activation. Older GoldHEN-specific details below apply only to GoldHEN.
+> v1.03 supports GoldHEN, nexHEN and ps4HEN. The bundled game plugin is installed for the active HEN. Shell Feed is supported on all three HENs; ps4HEN requires external manual payload delivery and has no companion-managed BIN or autoload; GoldHEN requires manual BinLoader activation, while nexHEN supports app-assisted activation. Older GoldHEN-specific details below apply only to GoldHEN.
 
 # ps4_ambient_light Companion App
 
@@ -75,7 +75,7 @@ default and the app does nothing shell-related while it is off.
   `/data/payloads` (created with `sceKernelMkdir`). **Autoload at boot** edits
   GoldHEN's payload AutoRun list in place (`payload_ini.h`): one line is added
   or flipped between `= 1` and `= 0`, and every other line, comment and line
-  ending is kept. On NexHEN the same row uses the native SET_PAYLOAD IPC command,
+  ending is kept. On nexHEN the same row uses the native SET_PAYLOAD IPC command,
   with registry readback; enabling also attempts an immediate launch. It is a `ui`-section row, so it never reaches this app's own
   ini. Pressing it while it can't be turned on puts a hint in the save bar
   (`UiState.settingsHint`), because only Home draws the status line.
@@ -95,7 +95,11 @@ default and the app does nothing shell-related while it is off.
   GitHub API (`update_source.h` cleans the value up). `tools/serve_local_release.py`
   at the repo root serves the three files with their checksums, the app version file
   (`--app-version 9.99` shows the "App update available" notice) and the app's `.pkg` (`--pkg`). See
-  `docs/development/local-install-testing.md`.
+  `docs/development/local-install-testing.md`. GitHub release download bases such as
+  `https://github.com/mitchshimy/PS4-Ambilight/releases/download/v4.0.3-rc1`
+  use the release-by-tag API. Each update check reuses release metadata only
+  until that check finishes. With `[compat] report_file=1`, update diagnostics
+  are written to `/data/ps4-ambilight/reports/diagnostics/update_check.log`.
 - On-screen keyboard for `wledHost` uses the real
   `sceImeDialogInit`/`sceImeDialogGetStatus`/`sceImeDialogGetResult`/
   `sceImeDialogTerm` sequence from `orbis/ImeDialog.h`.

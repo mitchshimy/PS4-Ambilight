@@ -248,15 +248,45 @@ void do_plugin_update(void)
 {
     APP_MKDIR(active_hen == HEN_NEXHEN ? "/data/nexHEN" : active_hen == HEN_PS4HEN ? "/data/hen" : GOLDHEN_DIR);
     APP_MKDIR(active_hen == HEN_NEXHEN ? NEXHEN_PLUGINS_DIR : active_hen == HEN_PS4HEN ? PS4HEN_PLUGINS_DIR : GOLDHEN_PLUGINS_DIR);
+    bool existing = plugin_exists();
+    bool wasDisabled = existing && plugin_registration_state() == UI_INSTALL_DISABLED;
     const char *tmpPath = "/app0/assets/ps4_ambient_light.prx";
     char actualHex[SHA256_HEX_SIZE];
-    if (!sha256_hex_of_file(tmpPath, actualHex, sizeof(actualHex)) ||
-        !sha256_hex_matches(actualHex, BUNDLED_PLUGIN_SHA256)) {
-        set_status("Bundled cross-HEN plugin missing or checksum mismatch.", true); return;
+    if (existing && g_assetUpdate[ASSET_PLUGIN]) {
+        refresh_dev_base_url();
+        char url[256], shaUrl[256], expected[512];
+        const char *accept = NULL;
+        tmpPath = PLUGIN_STAGING_PATH;
+        set_status("Looking up game plugin update...", false); render_and_present();
+        if (!resolve_asset_url(PLUGIN_ASSET_NAME, url, sizeof(url), &accept) ||
+            !resolve_asset_url(PLUGIN_CHECKSUM_ASSET_NAME, shaUrl, sizeof(shaUrl), &accept)) {
+            set_status("Game plugin update lookup failed.", true); return;
+        }
+        uint8_t digest[SHA256_DIGEST_SIZE];
+        set_status("Downloading game plugin...", false); render_and_present();
+        if (!http_download(url, tmpPath, digest, accept)) {
+            sceKernelUnlink(tmpPath); set_status("Game plugin download failed.", true); return;
+        }
+        set_status("Verifying game plugin checksum...", false); render_and_present();
+        sha256_to_hex(digest, actualHex);
+        if (!http_download_text(shaUrl, expected, sizeof(expected), accept) || !sha256_hex_matches(actualHex, expected)) {
+            sceKernelUnlink(tmpPath); set_status("Game plugin checksum verification failed.", true); return;
+        }
+        int fd = sceKernelOpen(tmpPath, 0, 0777);
+        if (fd < 0) { sceKernelUnlink(tmpPath); set_status("Game plugin staging failed.", true); return; }
+        int flushed = fsync(fd); sceKernelClose(fd);
+        if (flushed < 0) { sceKernelUnlink(tmpPath); set_status("Game plugin staging flush failed.", true); return; }
+    } else {
+        set_status("Verifying bundled game plugin...", false); render_and_present();
+        if (!sha256_hex_of_file(tmpPath, actualHex, sizeof(actualHex)) || !sha256_hex_matches(actualHex, BUNDLED_PLUGIN_SHA256)) {
+            set_status("Bundled cross-HEN plugin missing or checksum mismatch.", true); return;
+        }
     }
+    set_status("Installing verified game plugin...", false); render_and_present();
     // Stage the new build alongside the live one, and only ever touch PLUGIN_PRX_PATH itself via...
     // More: docs/code-comments.md (companion-app/source/plugin_install.c:307)
     const char *stagingPath = PLUGIN_STAGING_PATH;
+    if (strcmp(tmpPath, stagingPath) != 0) {
     int32_t src = sceKernelOpen(tmpPath, 0, 0777);
     if (src < 0) { set_status("Update failed: couldn't reopen downloaded file.", true); return; }
     // Open the staging file with O_TRUNC (see plugin_common.h), or leftover bytes from an earlier attempt
@@ -281,6 +311,7 @@ void do_plugin_update(void)
         return;
     }
 
+    }
     if (sceKernelRename(stagingPath, PLUGIN_PRX_PATH) < 0) {
         set_status("Update failed: couldn't install staged build. Your existing plugin is untouched.", true);
         return;
@@ -296,7 +327,7 @@ void do_plugin_update(void)
         }
     }
 
-    if (!(active_hen == HEN_NEXHEN ? nex_register() : active_hen == HEN_PS4HEN ? ps4_register() : ensure_plugin_registered_in_goldhen())) {
+    if (!wasDisabled && !(active_hen == HEN_NEXHEN ? nex_register() : active_hen == HEN_PS4HEN ? ps4_register() : ensure_plugin_registered_in_goldhen())) {
         if(active_hen == HEN_GOLDHEN) set_status("Plugin installed, but plugins.ini update failed -- add it manually.", true);
         return;
     }
@@ -305,7 +336,8 @@ void do_plugin_update(void)
     // failed write here doesn't affect the install itself.
     write_installed_checksum(actualHex);
 
-    g_state.install = UI_INSTALL_OK;
+    g_assetUpdate[ASSET_PLUGIN] = false;
+    g_state.install = wasDisabled ? UI_INSTALL_DISABLED : UI_INSTALL_OK;
     set_status("Installed. Relaunch your game.", false);
 }
 

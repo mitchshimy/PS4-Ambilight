@@ -1,4 +1,4 @@
-**Current release:** [v4.0.3 / companion v1.04 guide and validation](release-notes/multi-hen-v4.0.3.md) · [Storage layout](development/storage-layout.md) · [Update notices](development/plugin-update-notices.md).
+**Current release:** [v4.0.3 / companion v1.03 guide and validation](release-notes/multi-hen-v4.0.3.md) · [Storage layout](development/storage-layout.md) · [Update notices](development/plugin-update-notices.md).
 
 # Docs
 

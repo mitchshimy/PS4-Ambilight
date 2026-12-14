@@ -1,4 +1,4 @@
-> **Current release:** v4.0.3 supports GoldHEN and NexHEN; ps4HEN has no supported Shell Feed path. Use the [companion setup guide](../README.md#shell-feed-optional). Reports and startup diagnostics respect `[compat] report_file`; startup logs stop at 256 KiB and verbose hook/module tracing is disabled in release builds. See [storage](../docs/development/storage-layout.md).
+> **Current release:** v4.0.3 supports GoldHEN, nexHEN and ps4HEN (manual payload delivery on ps4HEN). Use the [companion setup guide](../README.md#shell-feed-optional). Reports and startup diagnostics respect `[compat] report_file`; startup logs stop at 256 KiB and verbose hook/module tracing is disabled in release builds. See [storage](../docs/development/storage-layout.md).
 
 # shell-feed
 

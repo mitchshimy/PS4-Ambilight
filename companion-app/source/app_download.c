@@ -120,6 +120,8 @@ void do_app_update_download(void)
     }
 
     // Only remove older packages once the verified replacement is safely published.
+    set_status("Cleaning up older Ambilight packages...", false);
+    render_and_present();
     remove_old_app_packages(dir, major, minor);
     snprintf(g_state.appPkgPath, sizeof(g_state.appPkgPath), "%s", target);
     snprintf(msg, sizeof(msg), "App update downloaded and verified in %s. Install manually.", dir);

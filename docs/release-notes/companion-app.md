@@ -1,4 +1,4 @@
-> For companion v1.04, see [unified release notes](multi-hen-v4.0.3.md). Older entries below are historical.
+> For companion v1.03, see [unified release notes](multi-hen-v4.0.3.md). Older entries below are historical.
 
 # Companion app release notes
 

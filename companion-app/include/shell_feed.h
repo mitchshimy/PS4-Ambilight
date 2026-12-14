@@ -24,6 +24,7 @@ const char *shell_start_label(void);
 bool shell_start_needs_approval(void);
 void shell_alive_poll(uint32_t nowMs);   // call every frame; updates g_state.shellFeedRunning / shellFeedStarting
 void do_shell_repair(void);
+void do_shell_updates(void);
 bool read_autoload_on(void);
 void autoload_hint(const char *msg);
 void toggle_autoload(void);
