@@ -1,5 +1,6 @@
 #include "net_http.h"
 #include "github_release_json.h"
+#include "update_source.h"
 #include "plugin_common.h" // ORBIS_O_CREAT_TRUNC_WRONLY -- see its BUG FIX comment
 
 #include <stdio.h>
@@ -14,6 +15,8 @@
 
 // HTTP downloads and the release lookup.
 // More: docs/code-comments.md (companion-app/source/net_http.c:15)
+
+extern void update_report_note(const char *fmt, ...);
 
 static int g_libnetMemId = 0, g_libhttpCtxId = 0, g_libsslCtxId = 0;
 static bool g_httpReady = false;
@@ -118,10 +121,12 @@ bool http_download(const char *full_url, const char *local_dst, uint8_t outDiges
 // More: docs/code-comments.md (companion-app/source/net_http.c:141)
 bool http_download_text_timed(const char *full_url, char *outBuf, size_t outBufSize, const char *acceptHeader, unsigned timeoutUs)
 {
-    if (!http_init() || outBufSize == 0) return false;
+    // Never log signed query strings or fragments.
+    update_report_note("HTTP request URL=%.*s length=%zu", (int)strcspn(full_url, "?#"), full_url, strlen(full_url));
+    if (!http_init() || outBufSize == 0) { update_report_note("HTTP initialization/buffer failed"); return false; }
 
     int tpl = sceHttpCreateTemplate(g_libhttpCtxId, "Mozilla/5.0 (PLAYSTATION 4; 1.00)", ORBIS_HTTP_VERSION_1_1, 1);
-    if (tpl < 0) return false;
+    if (tpl < 0) { update_report_note("HTTP template error=0x%08x", (unsigned)tpl); return false; }
     sceHttpsSetSslCallback(tpl, skip_ssl_callback, NULL);
     // Same redirect fix as http_download() above.
     sceHttpSetAutoRedirect(tpl, 1);
@@ -140,15 +145,18 @@ bool http_download_text_timed(const char *full_url, char *outBuf, size_t outBufS
             // http_download() above.
             if (acceptHeader) sceHttpAddRequestHeader(req, "Accept", acceptHeader, 1);
 
-            if (sceHttpSendRequest(req, NULL, 0) >= 0) {
+            int sent = sceHttpSendRequest(req, NULL, 0);
+            update_report_note("HTTP send rc=0x%08x timeout_us=%u", (unsigned)sent, timeoutUs);
+            if (sent >= 0) {
                 int32_t statusCode = 0;
-                sceHttpGetStatusCode(req, &statusCode);
+                int status_rc = sceHttpGetStatusCode(req, &statusCode);
+                update_report_note("HTTP status=%d rc=0x%08x", statusCode, (unsigned)status_rc);
                 if (statusCode == 200) {
                     size_t total = 0;
                     ok = true;
                     for (;;) {
                         int n = sceHttpReadData(req, outBuf + total, outBufSize - 1 - total);
-                        if (n < 0) { ok = false; break; }
+                        if (n < 0) { update_report_note("HTTP read error=0x%08x", (unsigned)n); ok = false; break; }
                         if (n == 0) break;
                         total += (size_t)n;
                         if (total >= outBufSize - 1) {
@@ -156,15 +164,18 @@ bool http_download_text_timed(const char *full_url, char *outBuf, size_t outBufS
                             // More: docs/code-comments.md (companion-app/source/net_http.c:188)
                             uint8_t probe[1];
                             int extra = sceHttpReadData(req, probe, sizeof(probe));
-                            if (extra != 0) ok = false;
+                            if (extra != 0) { update_report_note("HTTP response overflow/probe rc=%d", extra); ok = false; }
                             break;
                         }
                     }
+                    update_report_note("HTTP bytes=%zu success=%d", total, ok);
                     if (ok) outBuf[total] = '\0';
                 }
             }
         }
     }
+    if (conn < 0) update_report_note("HTTP connection error=0x%08x", (unsigned)conn);
+    else if (req < 0) update_report_note("HTTP request error=0x%08x", (unsigned)req);
     if (req >= 0) sceHttpDeleteRequest(req);
     if (conn >= 0) sceHttpDeleteConnection(conn);
     sceHttpDeleteTemplate(tpl);
@@ -178,23 +189,27 @@ bool http_download_text(const char *url, char *buf, size_t size, const char *acc
 
 // First hop of the api.github.com fix described on GITHUB_RELEASES_LATEST_API_URL in net_http.h...
 // More: docs/code-comments.md (companion-app/source/net_http.c:209)
-static bool github_resolve_asset_api_url(const char *assetName, char *outUrl, size_t outUrlSize, unsigned timeoutUs)
+static bool github_resolve_asset_api_url(const char *releaseApi, const char *assetName, char *outUrl, size_t outUrlSize, unsigned timeoutUs, char **cache)
 {
     // Release JSON is dominated by the (markdown) release-notes body and can run to several KB -- generous...
     // More: docs/code-comments.md (companion-app/source/net_http.c:217)
     const size_t kReleaseJsonBufSize = 64 * 1024;
-    char *releaseJson = (char *)malloc(kReleaseJsonBufSize);
-    if (!releaseJson) return false;
-
-    bool ok = http_download_text_timed(GITHUB_RELEASES_LATEST_API_URL, releaseJson, kReleaseJsonBufSize,
-                                  "application/vnd.github+json", timeoutUs);
-    if (!ok) {
-        free(releaseJson);
-        return false;
+    char *releaseJson = cache ? *cache : NULL;
+    if (!releaseJson) {
+        releaseJson = (char *)malloc(kReleaseJsonBufSize);
+        if (!releaseJson) return false;
+        if (!http_download_text_timed(releaseApi, releaseJson, kReleaseJsonBufSize,
+                                     "application/vnd.github+json", timeoutUs)) {
+            free(releaseJson);
+            return false;
+        }
+        if (cache) *cache = releaseJson;
+    } else {
+        update_report_note("GitHub release metadata cache hit");
     }
-
-    ok = github_json_find_asset_url(releaseJson, assetName, outUrl, outUrlSize);
-    free(releaseJson);
+    bool ok = github_json_find_asset_url(releaseJson, assetName, outUrl, outUrlSize);
+    update_report_note("GitHub asset %s resolved=%d", assetName, ok);
+    if (!cache) free(releaseJson);
     return ok;
 }
 
@@ -210,15 +225,23 @@ const char *net_dev_base_url(void) { return g_devBaseUrl; }
 
 // Where to fetch release asset `assetName` from, and which Accept header to send with it
 // (GitHub's asset API needs one; a plain file server must not get one).
-bool resolve_asset_url_timed(const char *assetName, char *outUrl, size_t outUrlSize, const char **outAccept, unsigned timeoutUs)
+bool resolve_asset_url_cached(const char *assetName, char *outUrl, size_t outUrlSize, const char **outAccept, unsigned timeoutUs, char **cache)
 {
-    if (g_devBaseUrl[0]) {
+    char tagApi[640];
+    int tag = update_source_tag_api(g_devBaseUrl, tagApi, sizeof(tagApi));
+    if (tag < 0) { update_report_note("Invalid GitHub tag override"); return false; }
+    if (g_devBaseUrl[0] && !tag) {
         int n = snprintf(outUrl, outUrlSize, "%s/%s", g_devBaseUrl, assetName);
         *outAccept = NULL;
         return n > 0 && (size_t)n < outUrlSize;
     }
     *outAccept = "application/octet-stream";
-    return github_resolve_asset_api_url(assetName, outUrl, outUrlSize, timeoutUs);
+    return github_resolve_asset_api_url(tag ? tagApi : GITHUB_RELEASES_LATEST_API_URL, assetName, outUrl, outUrlSize, timeoutUs, cache);
+}
+
+bool resolve_asset_url_timed(const char *name, char *url, size_t size, const char **accept, unsigned timeoutUs)
+{
+    return resolve_asset_url_cached(name, url, size, accept, timeoutUs, NULL);
 }
 
 bool resolve_asset_url(const char *name, char *url, size_t size, const char **accept)

@@ -10,30 +10,30 @@ on-console settings app.
 
 ## Plugin
 
-### v4.0.3 — Multi-HEN release (companion v1.04)
+### v4.0.3 — Multi-HEN release (companion v1.03)
 
-One unified Ambilight release for GoldHEN, NexHEN and ps4HEN.
+One unified Ambilight release for GoldHEN, nexHEN and ps4HEN.
 
 **Compatibility**
-- Independent game plugin for all three HENs; optional Shell Feed on GoldHEN and NexHEN. [Integration](docs/development/multi-hen-integration.md)
+- Independent game plugin for all three HENs; optional Shell Feed on all three HENs (manual payload delivery on ps4HEN). [Integration](docs/development/multi-hen-integration.md)
 - Restored Netflix capture through executable mapping validation. [Details](docs/debugging/netflix-hook-memory-validation.md)
 
 **Companion app**
 - Automatic HEN detection with manual fallback, HEN-specific installation, registration and repair.
 - Context-sensitive Home actions, improved controller experience and startup responsiveness.
 - Shell Feed setup redirects to Home for required actions and returns to Set up after success.
-- NexHEN app-assisted BinLoader activation and native startup configuration; GoldHEN manual activation with a native reminder.
+- nexHEN app-assisted BinLoader activation and native startup configuration; GoldHEN manual activation with a native reminder.
 - Native app update prompt, verified package download to the active HEN's package directory, and removal of older Ambilight packages after success. Installation remains manual. [App guide](docs/release-notes/multi-hen-v4.0.3.md)
 
 **Updates and storage**
 - Independent background game and Shell Feed update notices, full patch-version comparison, and persistent cooldowns.
 - Organized reports, diagnostics, captures, cache and update timestamps; safe startup migration with native progress and duplicate detection.
-- App update checks take priority over maintenance without a separate checking screen. [Storage](docs/development/storage-layout.md) · [Update notices](docs/development/plugin-update-notices.md)
+- Startup update checks take priority over maintenance, list all available component updates together, and show download and verification stages. GitHub tag overrides use the release-by-tag API; release metadata is reused within each check. [Storage](docs/development/storage-layout.md) · [Update notices](docs/development/plugin-update-notices.md)
 
 **Diagnostics and builds**
-- Game and Shell Feed reports respect `report_file`; Shell startup logs are bounded and verbose release tracing is disabled.
+- Game, Shell Feed and companion update diagnostic reports respect `report_file`; Shell startup logs are bounded and verbose release tracing is disabled.
 - Unified OpenOrbis builds, fresh bundled game PRX, individual SHA-256 sidecars, build identity and CI version checks. Local update server override retained. [CI](docs/development/ci-and-releases.md)
-- Fresh-installation and regression testing completed on the supported HEN setups; PS4 Pro and NexHEN automatic boot coverage remain limited. [Validation](docs/release-notes/multi-hen-v4.0.3.md#validation)
+- Fresh-installation and regression testing completed on the supported HEN setups; PS4 Pro and nexHEN automatic boot coverage remain limited. [Validation](docs/release-notes/multi-hen-v4.0.3.md#validation)
 
 ### v4.0.2
 Pro-mode games work without `report_file=1`.
@@ -167,7 +167,7 @@ Game and shell feed agree on who owns the strip.
 
 ## Companion app
 
-Newest first. App version 1.04 is current; see [the unified release above](#v403--multi-hen-release-companion-v104).
+Newest first. App version 1.03 is current; see [the unified release above](#v403--multi-hen-release-companion-v103).
 
 - 1.03: the firmware notice only shows for firmware the payload has no entry for, and says game lighting doesn't use the shell feed. The "untested" tier is gone. Ships a new `ps4-ambilight.bin`.
 - 1.02: tells you when a newer app is out, and the controls no longer feel sticky.

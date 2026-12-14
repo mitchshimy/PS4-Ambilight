@@ -292,6 +292,7 @@ static bool install_shell_asset(const char *assetName, const char *dstPath, cons
         return false;
     }
 
+    set_status("Verifying Shell Feed asset checksum...", false); render_and_present();
     char expectedHex[512];
     if (!http_download_text(shaUrl, expectedHex, sizeof(expectedHex), acceptHdr)) {
         sceKernelUnlink(stagingPath);
@@ -442,7 +443,7 @@ bool launch_payload_now(void)
 
 // The Home button's shell feed half: creates the folders if they aren't there, then fetches whatever...
 // More: docs/code-comments.md (companion-app/source/shell_feed.c:283)
-void do_shell_repair(void)
+static void shell_repair(bool updatesOnly)
 {
     // Both folders may not exist yet (first install) -- or may exist and be empty. Either way, make
     // them; an already-existing folder is not an error.
@@ -461,6 +462,7 @@ void do_shell_repair(void)
     int installed = 0, updated = 0;
     for (int i = 0; i < (active_hen == HEN_PS4HEN ? 1 : 2); i++) {
         bool wasThere = file_size_of(jobs[i].dst) > 0;
+        if (updatesOnly && (!wasThere || !g_assetUpdate[jobs[i].id])) continue;
         if (wasThere && !g_assetUpdate[jobs[i].id]) continue;   // fine as it is
 
         char msg[200];
@@ -502,6 +504,9 @@ void do_shell_repair(void)
         set_status("Shell feed updated. Restart the console (or re-launch the Ambilight payload in Set up) to apply it.", false);
     }
 }
+
+void do_shell_repair(void) { shell_repair(false); }
+void do_shell_updates(void) { shell_repair(true); }
 
 // ---- autoload: active HEN payload registry ----
 

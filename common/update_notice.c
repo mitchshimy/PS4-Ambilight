@@ -53,9 +53,9 @@ static int resolve_http(int tls){
 }
 static int fetch(int ctx,const char *url,char *out,size_t cap,int asset){
     diag("fetch URL=%s",url); int t=STEP(tpl(ctx,"PS4-Ambilight",2,1)),c=-1,r=-1,ok=0,code=0; size_t used=0; if(t<0)return 0;
-    if(STEP(timeout1(t,3000000))<0||STEP(timeout2(t,3000000))<0||STEP(timeout3(t,3000000))<0||STEP(timeout4(t,3000000))<0||STEP(redirect(t,asset))<0)goto done;
+    if(STEP(timeout1(t,3000000))<0||STEP(timeout2(t,3000000))<0||STEP(timeout3(t,3000000))<0||STEP(timeout4(t,3000000))<0||STEP(redirect(t,asset != 0))<0)goto done;
     c=STEP(conn(t,url,false)); if(c<0)goto done; r=STEP(req(c,0,url,0)); if(r<0)goto done;
-    if(asset&&STEP(header(r,"Accept","application/octet-stream",1))<0)goto done;
+    if(asset==1&&STEP(header(r,"Accept","application/octet-stream",1))<0)goto done;
     if(STEP(sendreq(r,NULL,0))<0||STEP(status(r,&code))<0||code!=200)goto done;
     uint64_t start=sceKernelGetProcessTime(); while(used<cap-1 && sceKernelGetProcessTime()-start<10000000){int n=STEP(readreq(r,out+used,cap-1-used)); if(n<0)break; if(!n){out[used]=0;ok=1;break;} used+=n;}
  done: diag("fetch result=%d HTTP=%d bytes=%u",ok,code,(unsigned)used); if(r>=0)reqfree(r); if(c>=0)connfree(c); tplfree(t); return ok;
@@ -69,7 +69,7 @@ static int dev_base(char *out,size_t cap){
 static int get_version(int ctx,const char *base,const char *json,const char *name,char out[16]){
     if(!base[0])return version_asset(ctx,json,name,out);
     char url[512]; int n=snprintf(url,sizeof(url),"%s/%s",base,name);
-    return n>0&&(size_t)n<sizeof(url)&&fetch(ctx,url,out,16,0)&&ambient_version_newer(out,out)==0;
+    return n>0&&(size_t)n<sizeof(url)&&fetch(ctx,url,out,16,2)&&ambient_version_newer(out,out)==0;
 }
 static int installed_app(char out[16]) {
     int fd=STEP(sceKernelOpen(AMB_APP_VERSION_LEGACY,O_RDONLY,0));
@@ -112,8 +112,9 @@ static void migrate_stamp(const char *legacy,const char *organized){
     }
 }
 static void stamp(const char *path){char b[32],tmp[160]; snprintf(tmp,sizeof(tmp),"%s.%d.tmp",path,(int)getpid()); int n=snprintf(b,sizeof(b),"%lld\n",(long long)time(NULL));int fd=sceKernelOpen(tmp,0x601,0666);if(fd<0)return;size_t w=sceKernelWrite(fd,b,n);sceKernelClose(fd);if(w==(size_t)n)sceKernelRename(tmp,path);else sceKernelUnlink(tmp);}
-static void check(int shell){const char *path=shell?ROOT "update-shell.time":ROOT "update-game.time"; const char *attempt=shell?ROOT "update-shell-attempt.time":ROOT "update-game-attempt.time"; char newpath[160], newattempt[160]; sceKernelMkdir(AMB_ROOT,0777); sceKernelMkdir(AMB_STATE,0777); snprintf(newpath,sizeof(newpath),"%s/%s",AMB_STATE,strrchr(path,'/')+1); snprintf(newattempt,sizeof(newattempt),"%s/%s",AMB_STATE,strrchr(attempt,'/')+1); migrate_stamp(path,newpath); migrate_stamp(attempt,newattempt); if(!due(path,86400)||!due(attempt,3600)||!due(newpath,86400)||!due(newattempt,3600))return; stamp(newattempt); char base[256]={0}; int dev=dev_base(base,sizeof(base)); diag("dev=%d base=%s",dev,base); int tls=!base[0]||strncmp(base,"http://",7)!=0; diag("TLS required=%d",tls); if(!resolve_http(tls)){diag("resolve failed");return;} STEP(netinit()); int p=STEP(pool("ambientUpdate",4096,0));if(p<0)return;int s=tls?STEP(sslinit(256*1024)):-1;if(tls&&s<0){poolfree(p);return;}int h=STEP(httpinit(p,s,4*1024*1024));if(h<0){if(s>=0)sslfree(s);poolfree(p);return;}char *json=base[0]?NULL:malloc(65536);char remote[16],app[16],local[16];int newer=0,appnew=0,known=0;
-    if(base[0]||(json&&fetch(h,API,json,65536,0))){
+static void check(int shell){const char *path=shell?ROOT "update-shell.time":ROOT "update-game.time"; const char *attempt=shell?ROOT "update-shell-attempt.time":ROOT "update-game-attempt.time"; char newpath[160], newattempt[160]; sceKernelMkdir(AMB_ROOT,0777); sceKernelMkdir(AMB_STATE,0777); snprintf(newpath,sizeof(newpath),"%s/%s",AMB_STATE,strrchr(path,'/')+1); snprintf(newattempt,sizeof(newattempt),"%s/%s",AMB_STATE,strrchr(attempt,'/')+1); migrate_stamp(path,newpath); migrate_stamp(attempt,newattempt); if(!due(path,86400)||!due(attempt,3600)||!due(newpath,86400)||!due(newattempt,3600))return; stamp(newattempt); char base[256]={0}; int dev=dev_base(base,sizeof(base)); diag("dev=%d base=%s",dev,base); int tls=!base[0]||strncmp(base,"http://",7)!=0; diag("TLS required=%d",tls); if(!resolve_http(tls)){diag("resolve failed");return;} STEP(netinit()); int p=STEP(pool("ambientUpdate",4096,0));if(p<0)return;int s=tls?STEP(sslinit(256*1024)):-1;if(tls&&s<0){poolfree(p);return;}int h=STEP(httpinit(p,s,4*1024*1024));if(h<0){if(s>=0)sslfree(s);poolfree(p);return;}char tagApi[800]; int tag=update_source_tag_api(base,tagApi,sizeof(tagApi)); char *json=(!base[0]||tag==1)?malloc(65536):NULL;char remote[16],app[16],local[16];int newer=0,appnew=0,known=0;
+    if(tag>=0 && ((base[0]&&!tag)||(json&&fetch(h,tag?tagApi:API,json,65536,0)))){
+        if(tag)base[0]=0;
         if(get_version(h,base,json,shell?"ps4_shell_feed.version":"ps4_ambient_light.version",remote)){diag("plugin local=%s remote=%s",shell?SHELL_VERSION:AMBIENT_VERSION_STRING,remote);known=1;newer=ambient_version_newer(shell?SHELL_VERSION:AMBIENT_VERSION_STRING,remote)==1;}
         if(!shell){int local_ok=installed_app(local); int remote_ok=get_version(h,base,json,"ps4-ambilight-app.version",app); diag("app local_ok=%d remote_ok=%d",local_ok,remote_ok); if(local_ok&&remote_ok){diag("app local=%s remote=%s",local,app);known=1;appnew=ambient_version_newer(local,app)==1;}}
     }

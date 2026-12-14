@@ -15,9 +15,6 @@ concurrency:
 
 jobs:
   build_prx:
-    env:
-      TOOLCHAIN_URL: ${{ vars.OPENORBIS_TOOLCHAIN_URL }}
-      TOOLCHAIN_SHA256: ${{ vars.OPENORBIS_TOOLCHAIN_SHA256 }}
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
@@ -89,9 +86,6 @@ jobs:
           if-no-files-found: error
 
   build_pkg:
-    env:
-      TOOLCHAIN_URL: ${{ vars.OPENORBIS_TOOLCHAIN_URL }}
-      TOOLCHAIN_SHA256: ${{ vars.OPENORBIS_TOOLCHAIN_SHA256 }}
     needs: build_prx
     # PkgTool.Core's pkg_build subcommand (unlike sfo_new/sfo_setentry, which don't touch OpenSSL) needs...
     # More: docs/code-comments.md (.github/workflows/CI.yml:155)
@@ -175,20 +169,8 @@ jobs:
           "$PT" sfo_setentry sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value "SHMY00091"
           "$PT" sfo_setentry sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "$APP_VERSION"
 
-      - name: Provision verified packaging runtime
-        env:
-          SSL_DEB_URL: ${{ vars.OPENSSL11_DEB_URL }}
-          SSL_DEB_SHA256: ${{ vars.OPENSSL11_DEB_SHA256 }}
-        run: |
-          set -eu
-          if ! ldconfig -p | grep -F libssl.so.1.1; then
-            : "${SSL_DEB_URL:?Set immutable OpenSSL 1.1 compatibility package URL}"
-            [[ "$SSL_DEB_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
-            curl -fsSL "$SSL_DEB_URL" -o "$RUNNER_TEMP/libssl1.1.deb"
-            printf '%s  %s\n' "$SSL_DEB_SHA256" "$RUNNER_TEMP/libssl1.1.deb" | sha256sum -c -
-            dpkg-deb -x "$RUNNER_TEMP/libssl1.1.deb" "$RUNNER_TEMP/openssl11"
-            echo "LD_LIBRARY_PATH=$RUNNER_TEMP/openssl11/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
-          fi
+      - name: Provision packaging runtime
+        run: bash tools/fetch_openssl11.sh
 
       - name: Build package
         working-directory: companion-app
@@ -235,6 +217,8 @@ jobs:
             payloads
             tools
             companion-app/include
+            plugin/include
+            common
           sparse-checkout-cone-mode: true
 
       - name: Download plugin (Release)

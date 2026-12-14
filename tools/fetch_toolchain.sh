@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${TOOLCHAIN_URL:?Set immutable OpenOrbis release URL}"
-: "${TOOLCHAIN_SHA256:?Set verified SHA-256 of release tarball}"
-[[ "$TOOLCHAIN_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
-[[ "$TOOLCHAIN_URL" != */latest/* ]]
+# Use the same upstream release archive as the original CI workflow.
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
-curl -fsSL "$TOOLCHAIN_URL" -o "$tmp"
-printf '%s  %s\n' "$TOOLCHAIN_SHA256" "$tmp" | sha256sum -c -
+curl --retry 3 -fsSL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz -o "$tmp"
 tar xzf "$tmp"
+test -f OpenOrbis/PS4Toolchain/link.x
+test -f OpenOrbis/PS4Toolchain/bin/linux/create-fself

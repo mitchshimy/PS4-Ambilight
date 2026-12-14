@@ -956,7 +956,7 @@ static void handle_help_input(bool up, bool down, bool circle, bool cross, bool 
 // ---------------- Entry point ----------------
 
 static bool updateDialogOpen;
-static char promptedVersion[16], updateMessage[256];
+static char promptedVersion[256], updateMessage[256];
 static OrbisMsgDialogParam updateParam;
 static OrbisMsgDialogUserMessageParam updateUser;
 static void poll_app_update_dialog(void)
@@ -970,16 +970,27 @@ static void poll_app_update_dialog(void)
         pad_flush(SDL_GetTicks());
         if (rc == 0 && result.result == ORBIS_COMMON_DIALOG_RESULT_OK &&
             result.buttonId == ORBIS_MSG_DIALOG_BUTTON_ID_YES) {
-            do_app_update_download();
+            bool failed = false;
+            if (g_assetUpdate[ASSET_PLUGIN]) { do_plugin_update(); failed |= g_state.statusIsError; }
+            if (g_assetUpdate[ASSET_SHELL_PRX] || g_assetUpdate[ASSET_PAYLOAD]) { do_shell_updates(); failed |= g_state.statusIsError; }
+            if (g_state.appUpdateVersion[0] && !g_state.appPkgPath[0]) { do_app_update_download(); failed |= g_state.statusIsError; }
+            if (failed) set_status("Some updates failed. Restart the app to retry failed updates.", true);
+            sync_shell_summary();
         }
         pad_flush(SDL_GetTicks());
         g_dirty = true;
         return;
     }
     if (g_appBackgrounded || g_state.screen != UI_SCREEN_HOME || g_state.testRunning ||
-        !g_state.appUpdateVersion[0] || g_state.appPkgPath[0] || sceCommonDialogIsUsed() ||
-        !strcmp(promptedVersion, g_state.appUpdateVersion)) return;
-    snprintf(promptedVersion, sizeof(promptedVersion), "%s", g_state.appUpdateVersion);
+        update_check_busy() || sceCommonDialogIsUsed()) return;
+    char available[256];
+    snprintf(available, sizeof(available), "%s%s%s%s%s",
+        g_assetUpdate[ASSET_PLUGIN] ? "Game plugin\n" : "",
+        g_assetUpdate[ASSET_SHELL_PRX] ? "Shell Feed PRX\n" : "",
+        g_assetUpdate[ASSET_PAYLOAD] ? "Shell Feed payload\n" : "",
+        g_state.appUpdateVersion[0] && !g_state.appPkgPath[0] ? "Companion app: " : "",
+        g_state.appUpdateVersion[0] && !g_state.appPkgPath[0] ? g_state.appUpdateVersion : "");
+    if (!available[0] || !strcmp(promptedVersion, available)) return;
     if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_MESSAGE_DIALOG) < 0 || sceMsgDialogInitialize() < 0) return;
     memset(&updateParam, 0, sizeof(updateParam));
     memset(&updateUser, 0, sizeof(updateUser));
@@ -988,11 +999,12 @@ static void poll_app_update_dialog(void)
     updateParam.size = sizeof(updateParam);
     updateParam.mode = ORBIS_MSG_DIALOG_MODE_USER_MSG;
     updateParam.userId = g_userId;
-    snprintf(updateMessage, sizeof(updateMessage), "PS4 Ambilight application update\n\nInstalled: " APP_VERSION "\nAvailable: %s\n\nDownload the update for manual installation?", promptedVersion);
+    snprintf(updateMessage, sizeof(updateMessage), "Updates available:\n%s\nUpdate all listed components?", available);
     updateUser.msg = updateMessage;
     updateUser.buttonType = ORBIS_MSG_DIALOG_BUTTON_TYPE_YESNO_FOCUS_NO;
     updateParam.userMsgParam = &updateUser;
     if (sceMsgDialogOpen(&updateParam) < 0) { sceMsgDialogTerminate(); return; }
+    snprintf(promptedVersion, sizeof(promptedVersion), "%s", available);
     updateDialogOpen = true;
 }
 
@@ -1278,8 +1290,7 @@ int main(void)
         return 1;
     }
 
-    /* Start the app-only check before Home initialization; assets are queued later. */
-    start_startup_app_check();
+    /* Check all installed components after HEN paths are initialized. */
 
     SDL_Window *window = SDL_CreateWindow("PS4 Ambilight", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
                                            FRAME_WIDTH, FRAME_HEIGHT, 0);
@@ -1385,9 +1396,9 @@ int main(void)
     int commonDialogRet = sceCommonDialogInitialize();
     printf("[main] sceCommonDialogInitialize() = %d\n", commonDialogRet);
 
-    bool startupAssetsPending=true;
+    set_status("Checking for updates...", false);
+    start_background_update_check();
     bool maintenancePending=true;
-    uint32_t maintenanceHomeStart=SDL_GetTicks();
     uint32_t lastTicksMs = SDL_GetTicks();
 
     // Only input and drawing run fast; network, files, lease and update check keep their old 30 Hz cadence,
@@ -1418,17 +1429,12 @@ int main(void)
         if (g_appBackgrounded || g_state.screen != UI_SCREEN_HOME) maintenancePending=false;
         poll_background_update_check();
         poll_app_update_dialog();
-        if (maintenancePending && (startup_app_check_resolved() || nowMs-maintenanceHomeStart>=5000u) && !updateDialogOpen &&
+        if (maintenancePending && !update_check_busy() && !updateDialogOpen &&
             !sceCommonDialogIsUsed() && !g_appBackgrounded && g_state.screen == UI_SCREEN_HOME && !g_state.testRunning) {
             maintenancePending=false;
             if (!g_state.appUpdateVersion[0] && !g_state.appPkgPath[0]) migrate_reports();
             pad_flush(SDL_GetTicks());
         }
-        if (startupAssetsPending && !maintenancePending && !updateDialogOpen && !update_check_busy()) {
-            startupAssetsPending=false;
-            start_background_update_check();
-        }
-
         // ---- controller: every sample since the last pass, oldest first ----
         if (g_padHandle >= 0) {
             // While the on-screen keyboard is up, this app's own D-Pad-driven input has to sit out so...

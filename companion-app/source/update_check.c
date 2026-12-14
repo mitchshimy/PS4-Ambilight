@@ -1,8 +1,9 @@
-#include "bundled_plugin_hash.h"
+
 // The background update check, split out of main.c: the worker thread that asks the update source...
 // More: docs/code-comments.md (companion-app/source/update_check.c:1)
 
 #include <stdio.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
@@ -26,6 +27,32 @@
 #include "update_check.h"
 #include "notify.h"
 
+// Opt-in report, scoped to the background check. Never log URL credentials or response bodies.
+static int report_fd = -1;
+void update_report_note(const char *fmt, ...)
+{
+    if (report_fd < 0) return;
+    char line[512];
+    va_list ap; va_start(ap, fmt);
+    int n = vsnprintf(line, sizeof(line)-1, fmt, ap); va_end(ap);
+    if (n < 0) return;
+    size_t len = (size_t)n < sizeof(line)-1 ? (size_t)n : sizeof(line)-2;
+    line[len++] = '\n';
+    sceKernelWrite(report_fd, line, len);
+}
+static void report_begin(void)
+{
+    ini_table_s *t = ini_table_create();
+    int enabled = 0;
+    if (t) {
+        if (ini_table_read_from_file(t, AMBIENT_CONFIG_PATH))
+            ini_table_get_entry_as_int(t, "compat", "report_file", &enabled);
+        ini_table_destroy(t);
+    }
+    if (enabled != 1) return;
+    APP_MKDIR(AMB_ROOT); APP_MKDIR(AMB_REPORTS); APP_MKDIR(AMB_DIAGNOSTICS);
+    report_fd = sceKernelOpen(AMB_DIAGNOSTICS "/update_check.log", 0x0001 | 0x0200 | 0x0400, 0666);
+}
 // update source: GitHub, or a local test server Normally every download resolves through GitHub's...
 // More: docs/code-comments.md (companion-app/source/update_check.c:26)
 static bool dev_update_base_url(char *out, size_t outSize)
@@ -43,20 +70,13 @@ static bool dev_update_base_url(char *out, size_t outSize)
 
 // Compares what's currently installed against the checksum published for the latest release, reusing...
 // More: docs/code-comments.md (companion-app/source/update_check.c:55)
-static bool check_for_plugin_update(void)
-{
-    char hex[SHA256_HEX_SIZE];
-    return !sha256_hex_of_file(PLUGIN_PRX_PATH, hex, sizeof(hex)) ||
-        !sha256_hex_matches(hex, BUNDLED_PLUGIN_SHA256);
-}
-
 // Same question as check_for_plugin_update(), for one of the two shell feed files: is what is on disk...
 // More: docs/code-comments.md (companion-app/source/update_check.c:108)
-static int check_shell_asset_update(const char *assetName, const char *path)
+static int check_shell_asset_update(const char *assetName, const char *path, char **cache)
 {
     char installedHex[SHA256_HEX_SIZE];
     if (!sha256_hex_of_file(path, installedHex, sizeof(installedHex))) {
-        printf("[update-check] %s: couldn't hash %s\n", assetName, path);
+        update_report_note("%s: local hash failed: %s", assetName, path);
         return -1;
     }
     char sidecarName[96];
@@ -64,39 +84,42 @@ static int check_shell_asset_update(const char *assetName, const char *path)
 
     char shaUrl[256];
     const char *acceptHdr = NULL;
-    if (!resolve_asset_url(sidecarName, shaUrl, sizeof(shaUrl), &acceptHdr)) {
-        printf("[update-check] %s: couldn't resolve %s\n", assetName, sidecarName);
+    if (!resolve_asset_url_cached(sidecarName, shaUrl, sizeof(shaUrl), &acceptHdr, 10000000u, cache)) {
+        update_report_note("%s: asset resolution failed", sidecarName);
         return -1;
     }
     char remoteHex[512];
     if (!http_download_text(shaUrl, remoteHex, sizeof(remoteHex), acceptHdr)) {
-        printf("[update-check] %s: couldn't fetch %s\n", assetName, shaUrl);
+        update_report_note("%s: checksum download failed", assetName);
         return -1;
     }
+    if (strspn(remoteHex, "0123456789abcdefABCDEF") != 64) { update_report_note("%s: invalid checksum format (length=%zu)", assetName, strlen(remoteHex)); return -1; }
     bool matches = sha256_hex_matches(installedHex, remoteHex);
     printf("[update-check] %s\n  installed=%s\n  remote_url=%s\n  remote=%.64s\n  result=%s\n",
            assetName, installedHex, shaUrl, remoteHex, matches ? "up to date" : "UPDATE AVAILABLE");
+    update_report_note("%s: local=%.64s remote=%.64s result=%s", assetName, installedHex, remoteHex, matches ? "current" : "update");
     return matches ? 0 : 1;
 }
 
 // Is the newest release's app newer than this one? The release carries APP_VERSION_ASSET_NAME, a bare "N.NN" line made
 // from app_version.h by CI. -1 couldn't tell (offline, no such file on that release, not a version), 0 not newer, 1 newer.
-static int check_app_update(char *shown, size_t shownSize)
+static int check_app_update(char *shown, size_t shownSize, char **cache)
 {
     char url[256];
     const char *acceptHdr = NULL;
-    if (!resolve_asset_url_timed(APP_VERSION_ASSET_NAME, url, sizeof(url), &acceptHdr, 2000000u)) {
-        printf("[update-check] app: couldn't resolve %s\n", APP_VERSION_ASSET_NAME);
+    if (!resolve_asset_url_cached(APP_VERSION_ASSET_NAME, url, sizeof(url), &acceptHdr, 10000000u, cache)) {
+        update_report_note("app: version asset resolution failed");
         return -1;
     }
     char remote[64];
-    if (!http_download_text_timed(url, remote, sizeof(remote), acceptHdr, 2000000u)) {
-        printf("[update-check] app: couldn't fetch %s\n", url);
+    if (!http_download_text_timed(url, remote, sizeof(remote), acceptHdr, 10000000u)) {
+        update_report_note("app: version download failed");
         return -1;
     }
     int r = app_update_compare(APP_VERSION, remote, shown, shownSize);
     printf("[update-check] app\n  installed=%s\n  remote_url=%s\n  result=%s\n", APP_VERSION, url,
            r < 0 ? "not a version, ignored" : r ? "NEWER APP AVAILABLE" : "up to date");
+    update_report_note("app: installed=%s result=%d", APP_VERSION, r);
     return r;
 }
 
@@ -143,29 +166,36 @@ bool g_assetUpdate[ASSET_COUNT];     // last answer from the update source, for 
 static void *update_check_thread_fn(void *unused)
 {
     (void)unused;
+    report_begin();
+    update_report_note("app=%s source=%s HEN=%d requested_mask=0x%x app_check=%d", APP_VERSION, net_dev_base_url()[0] ? "developer override" : "GitHub latest API", (int)active_hen, g_checkWantMask, g_checkWantApp);
+    char *releaseCache = NULL;
     int appResult = -2;
-    if (g_checkWantApp) appResult = check_app_update(g_appRemoteShown, sizeof(g_appRemoteShown));
+    if (g_checkWantApp) appResult = check_app_update(g_appRemoteShown, sizeof(g_appRemoteShown), &releaseCache);
     SDL_AtomicSet(&g_updateCheckApp, appResult);
     SDL_AtomicSet(&g_appResultReady, 1);
     int want = g_checkWantMask;
     int available = 0, known = 0;
     if (want & (1 << ASSET_PLUGIN)) {
         // Unchanged semantics: false covers both "up to date" and "couldn't check".
-        if (check_for_plugin_update()) available |= 1 << ASSET_PLUGIN;
-        known |= 1 << ASSET_PLUGIN;
+        int r = check_shell_asset_update(PLUGIN_ASSET_NAME, PLUGIN_PRX_PATH, &releaseCache);
+        if (r >= 0) known |= 1 << ASSET_PLUGIN;
+        if (r == 1) available |= 1 << ASSET_PLUGIN;
     }
     if (want & (1 << ASSET_SHELL_PRX)) {
-        int r = check_shell_asset_update(SHELL_PRX_ASSET_NAME, SHELL_PRX_PATH);
+        int r = check_shell_asset_update(SHELL_PRX_ASSET_NAME, SHELL_PRX_PATH, &releaseCache);
         if (r >= 0) known |= 1 << ASSET_SHELL_PRX;
         if (r == 1) available |= 1 << ASSET_SHELL_PRX;
     }
     if (want & (1 << ASSET_PAYLOAD)) {
-        int r = check_shell_asset_update(PAYLOAD_ASSET_NAME, PAYLOAD_READ_PATH);
+        int r = check_shell_asset_update(PAYLOAD_ASSET_NAME, PAYLOAD_READ_PATH, &releaseCache);
         if (r >= 0) known |= 1 << ASSET_PAYLOAD;
         if (r == 1) available |= 1 << ASSET_PAYLOAD;
     }
+    free(releaseCache);
     SDL_AtomicSet(&g_updateCheckAvailable, available);
     SDL_AtomicSet(&g_updateCheckKnown, known);
+    update_report_note("summary: requested=0x%x known=0x%x available=0x%x app=%d", want, known, available, appResult);
+    if (report_fd >= 0) { sceKernelClose(report_fd); report_fd = -1; }
     SDL_AtomicSet(&g_updateCheckDone, 1); // set last -- this publishes the results above
     return NULL;
 }
@@ -177,8 +207,8 @@ static void start_check(bool appOnly)
     // What there is to check right now: the plugin when it is installed and enabled (NONE/DISABLED have...
     // More: docs/code-comments.md (companion-app/source/update_check.c:244)
     int want = 0;
-    if (g_state.install == UI_INSTALL_OK) want |= 1 << ASSET_PLUGIN;
-    if (g_cfg.shellEnabled) {
+    if (g_state.install != UI_INSTALL_NONE) want |= 1 << ASSET_PLUGIN;
+    {
         if (g_assetPresent[ASSET_SHELL_PRX]) want |= 1 << ASSET_SHELL_PRX;
         if (active_hen != HEN_PS4HEN && g_assetPresent[ASSET_PAYLOAD])   want |= 1 << ASSET_PAYLOAD;
     }
@@ -246,19 +276,22 @@ void poll_background_update_check(void)
     int known = SDL_AtomicGet(&g_updateCheckKnown);
     bool appNewer = g_appUpdateVersion[0] != '\0';
 
-    if (available & (1 << ASSET_PLUGIN)) g_state.install = UI_INSTALL_UPDATE;
+    if (known & (1 << ASSET_PLUGIN)) g_assetUpdate[ASSET_PLUGIN] = (available & (1 << ASSET_PLUGIN)) != 0;
+    if (g_assetUpdate[ASSET_PLUGIN] && g_state.install == UI_INSTALL_OK) g_state.install = UI_INSTALL_UPDATE;
     // Shell files: an answer replaces what we knew; "couldn't tell" leaves it alone.
     for (int id = ASSET_SHELL_PRX; id <= ASSET_PAYLOAD; id++) {
         if (known & (1 << id)) g_assetUpdate[id] = (available & (1 << id)) != 0;
     }
 
-    if (available && appNewer) {
+    if (known != g_checkWantMask || SDL_AtomicGet(&g_updateCheckApp) == -1) {
+        set_status("Some update checks failed; available updates are still listed.", true);
+    } else if (available && appNewer) {
         char line[160];
         snprintf(line, sizeof(line), "Update available. A newer app (%s) is out too: press Triangle to download it.",
                  g_appUpdateVersion);
         set_status(line, false);
     } else if (available) {
-        set_status("Update available.", false);
+        set_status("Component updates available.", false);
     } else if (appNewer) {
         char line[200];
         snprintf(line, sizeof(line), "App update %s available (this is " APP_VERSION "). Press Triangle to download it.",
@@ -267,7 +300,7 @@ void poll_background_update_check(void)
     } else if (!g_state.statusIsError && strcmp(g_state.statusLine, "Checking for updates...") == 0) {
         // Only a still-neutral "Checking for updates..." becomes "Ready.". The check now runs with nothing installed
         // too, and must not wipe "Plugin not installed yet." or a line something else set meanwhile.
-        set_status("Ready.", false);
+        set_status((known != g_checkWantMask || SDL_AtomicGet(&g_updateCheckApp) == -1) ? "Some update checks failed. Check your connection." : "Ready.", known != g_checkWantMask || SDL_AtomicGet(&g_updateCheckApp) == -1);
     }
 
     if (g_recheckWanted) { g_recheckWanted = false; start_background_update_check(); }

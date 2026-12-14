@@ -3,7 +3,7 @@
 Which ini keys appeared, changed or went away, and when. Useful when you're
 upgrading an old `/data/ps4-ambilight/ps4_ambient_light.ini`, or wondering why a key from an old
 guide does nothing. The current keys and what they do are in the README's
-[Configuration](../README.md#configuration) and [Help](../README.md#help) sections.
+[Configuration](guides/configuration.md#configuration) and [Help](../README.md#help) sections.
 
 The plugin fills in defaults for any missing key, so an old ini keeps working. The
 one exception is a removed key, which is ignored, not migrated.
